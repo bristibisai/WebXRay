@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebXRay - Website Vulnerability Scanner</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(6, 182, 212, 0.14) 0%, transparent 38%),
+        radial-gradient(circle at 88% 14%, rgba(59, 130, 246, 0.12) 0%, transparent 42%),
+        linear-gradient(180deg, #060b16 0%, #091020 50%, #050811 100%);
+      color: #e2e8f0;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .surface-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 45px -20px rgba(2, 6, 23, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+    }
+    .surface-subtle {
+      background: rgba(9, 14, 28, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      transition: all 0.18s ease;
+    }
+    .surface-subtle:hover {
+      border-color: rgba(34, 211, 238, 0.35);
+    }
+    .xray-glow {
+      box-shadow: 0 0 28px rgba(6, 182, 212, 0.25);
+    }
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      .surface-card, .surface-subtle { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- Top Navigation Bar: WebXRay Branding -->
+  <header class="border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl sticky top-0 z-30 no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <!-- Custom WebXRay SVG Shield + X-Ray Scan Logo -->
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-indigo-600 p-[1.5px] xray-glow">
+          <div class="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center">
+            <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M8 10h8" stroke="#38bdf8"/>
+              <path d="M9.5 14h5" stroke="#818cf8"/>
+              <circle cx="12" cy="11.5" r="5" stroke="currentColor" stroke-dasharray="2 2"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="font-extrabold text-base sm:text-xl text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-cyan-400 tracking-tight">
+              WebXRay
+            </h1>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-semibold">
+              Website Vulnerability Scanner
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Deep Passive URL Intelligence &bull; OWASP Top 10 Fix Advisor &bull; NVD CVE Lookup</p>
+        </div>
+      </div>
+
+      <!-- Segmented Main Navigation -->
+      <nav class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800" aria-label="Main Views">
+        <button id="tab-btn-dashboard" type="button" onclick="switchMainTab('dashboard')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow-sm">
+          Scanner
+        </button>
+        <button id="tab-btn-custom" type="button" onclick="switchMainTab('custom')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          Raw Inspector
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl bg-slate-900 border border-cyan-500/40 text-slate-100 shadow-2xl text-xs flex items-center gap-3">
+    <span id="toast-text">Action completed.</span>
+    <button id="toast-close-btn" type="button" onclick="hideToast()" class="ml-auto text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800">Close</button>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 flex-1 space-y-7">
+
+    <!-- ==================== VIEW 1: SCANNER DASHBOARD ==================== -->
+    <section id="view-dashboard" class="space-y-7">
+
+      <!-- Search & Target Selector Hero -->
+      <div class="surface-card rounded-2xl p-5 sm:p-6 no-print space-y-4 border-t-2 border-t-cyan-500/60">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="flex-1 relative">
+            <input id="target-url-input" type="text" value="https://www.owasp.org" placeholder="Enter website URL to X-Ray (e.g., https://www.owasp.org or http://testphp.vulnweb.com)"
+              class="w-full px-4 py-3.5 rounded-xl bg-slate-950/90 border border-slate-700/80 text-white font-mono text-sm focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 transition" />
+          </div>
+          <button id="run-scan-btn" type="button" onclick="runUrlScan()"
+            class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 hover:from-cyan-300 hover:to-blue-500 text-slate-950 font-extrabold text-sm shrink-0 shadow-lg shadow-cyan-500/20 transition">
+            Analyze Target
+          </button>
+        </div>
+
+        <!-- Presets + Options + Report Exports -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-400 font-semibold mr-1">Built-in sample data (not live):</span>
+            <button id="preset-owasp-btn" type="button" onclick="loadPreset('owasp.org')"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+              owasp.org &bull; A (98)
+            </button>
+            <button id="preset-juiceshop-btn" type="button" onclick="loadPreset('localhost:3000')"
+              class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold transition">
+              localhost:3000 &bull; C (74)
+            </button>
+            <button id="preset-vulnweb-btn" type="button" onclick="loadPreset('testphp.vulnweb.com')"
+              class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+              testphp.vulnweb.com &bull; F (0)
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="toggle-options-btn" type="button" onclick="toggleScanOptions()"
+              class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition">
+              Scan Options
+            </button>
+            <div class="h-4 w-px bg-slate-800 hidden sm:block"></div>
+            <button id="export-html-btn" type="button" onclick="downloadHtmlReport()" class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+              HTML Report
+            </button>
+            <button id="export-pdf-btn" type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+              Save PDF
+            </button>
+            <button id="export-json-btn" type="button" onclick="downloadJsonReport()" class="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition">
+              JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Scan Options Drawer -->
+        <div id="scan-options-drawer" class="hidden pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+          <div class="flex flex-wrap items-center gap-5">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="respect-robots-toggle" type="checkbox" checked onchange="updateClientSettingsBanner()" class="rounded bg-slate-900 border-slate-700 text-cyan-400" />
+              <span>Respect <code class="text-cyan-300">/robots.txt</code></span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="active-lab-toggle" type="checkbox" onchange="onToggleLabMode()" class="rounded bg-slate-900 border-slate-700 text-amber-400" />
+              <span>Lab-Only Header Probe <span class="text-slate-400">(Allowlist: localhost, 127.0.0.1, dvwa.local, juiceshop.local)</span></span>
+            </label>
+          </div>
+          <span id="lab-allowlist-badge" class="px-2.5 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-700 font-mono text-[11px]">
+            Passive Mode &bull; 400ms delay
+          </span>
+        </div>
+      </div>
+
+      <!-- Top Summary Row: Score Gauge + Category Chart + Fixed Interactive Severity Mix -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- 1. Security Score Card -->
+        <div class="lg:col-span-4 surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Overall Security Score</span>
+              <h2 id="active-target-readout" class="text-sm font-bold text-white font-mono truncate mt-0.5">https://www.owasp.org</h2>
+            </div>
+            <span id="grade-letter-badge" class="px-3.5 py-1 rounded-xl text-xl font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">A</span>
+          </div>
+
+          <div class="my-4 flex items-center justify-center gap-6">
+            <div class="relative w-32 h-32 flex items-center justify-center">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" stroke-width="11"></circle>
+                <circle id="score-gauge-circle" cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="11"
+                  stroke-dasharray="314.16" stroke-dashoffset="6.28" stroke-linecap="round"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="score-numeric-readout" class="text-3xl font-extrabold text-white">98</span>
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">/ 100</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">Start Score</span>
+                <span class="font-mono font-semibold text-white">100</span>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">Penalties</span>
+                <span id="total-deduction-readout" class="font-mono font-semibold text-rose-400">-2</span>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">Total Checks</span>
+                <span id="total-findings-readout" class="font-mono font-semibold text-cyan-300">10</span>
+              </div>
+              <div class="pt-1 text-[10px] font-mono text-slate-500" id="scan-timestamp-readout">2026-11-14T15:00:00Z</div>
+            </div>
+          </div>
+
+          <div id="severity-pills-row" class="grid grid-cols-5 gap-1.5 text-center text-[11px] font-mono">
+          </div>
+        </div>
+
+        <!-- 2. Score by Check Category -->
+        <div class="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div class="mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">10 Passive Modules</span>
+            <h3 class="text-sm font-bold text-white">Score by Check Category</h3>
+          </div>
+          <div class="relative h-60 w-full">
+            <canvas id="category-chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 3. Fixed & Interactive Severity Mix Card -->
+        <div class="lg:col-span-3 surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Risk Distribution</span>
+              <span id="severity-total-badge" class="text-[11px] font-mono text-slate-400">10 items</span>
+            </div>
+            <h3 class="text-sm font-bold text-white mt-0.5">Severity Mix</h3>
+            <p class="text-[11px] text-slate-400">Click any severity bar to filter findings</p>
+          </div>
+
+          <!-- Stacked Multi-Color Severity Bar -->
+          <div id="severity-stacked-bar" class="w-full h-3 rounded-full bg-slate-900 overflow-hidden flex my-3 border border-slate-800">
+          </div>
+
+          <!-- Interactive Severity Breakdown Bars (Always Visible & Clickable) -->
+          <div id="severity-mix-interactive-bars" class="space-y-2 my-auto">
+          </div>
+
+          <!-- Hidden fallback canvas so existing ID reference stays valid -->
+          <div class="hidden">
+            <canvas id="severity-chart-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== STEP 1: ALL INFORMATION EXTRACTED FROM THE URL ==================== -->
+      <div class="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3.5">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Step 1 &bull; Passive URL Reconnaissance</span>
+            <h3 class="text-base sm:text-lg font-bold text-white">Everything Extracted from This URL</h3>
+            <p class="text-xs text-slate-400">All live metadata, certificates, headers, cookies, DNS records, and technologies gathered passively from the target</p>
+          </div>
+          <span id="xray-url-pill" class="px-3 py-1 rounded-xl bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 font-mono text-xs">
+            https://www.owasp.org
+          </span>
+        </div>
+
+        <!-- 6-Card URL Intelligence Grid -->
+        <div id="url-intel-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        </div>
+      </div>
+
+      <!-- ==================== STEP 2: OWASP TOP 10 CHECKLIST (ALREADY FIXED VS. CAN BE FIXED) ==================== -->
+      <div class="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-3.5">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Step 2 &bull; Vulnerability &amp; Hardening Roadmap</span>
+            <h3 class="text-base sm:text-lg font-bold text-white">
+              <a href="https://top10.owasp.org/2021/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan-300 underline decoration-cyan-500/40">OWASP Top 10</a> Status: What Can Be Fixed vs. Not Flagged
+            </h3>
+            <p class="text-xs text-slate-400">Maps the URL's passive data against the 10 OWASP risk categories so you can see what was flagged and what needs fixing</p>
+          </div>
+
+          <!-- Filter buttons for OWASP Top 10 -->
+          <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800">
+            <button id="owasp-filter-all-btn" type="button" onclick="setOwaspFilter('ALL')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500 text-slate-950 transition">
+              All OWASP Risks
+            </button>
+            <button id="owasp-filter-fixable-btn" type="button" onclick="setOwaspFilter('FIXABLE')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-300 hover:bg-slate-800 transition">
+              Can Be Fixed
+            </button>
+            <button id="owasp-filter-fixed-btn" type="button" onclick="setOwaspFilter('FIXED')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 hover:bg-slate-800 transition">
+              Not Flagged
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Counters for OWASP Top 10 -->
+        <div id="owasp-summary-strip" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        </div>
+
+        <!-- OWASP Top 10 Cards Grid -->
+        <div id="owasp-checklist-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        </div>
+      </div>
+
+      <!-- ==================== STEP 3: DETAILED FINDINGS & 10-MODULE BREAKDOWN ==================== -->
+      <div class="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800">
+            <button id="subtab-findings-btn" type="button" onclick="switchDashboardSubtab('findings')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition">
+              Security Findings
+            </button>
+            <button id="subtab-modules-btn" type="button" onclick="switchDashboardSubtab('modules')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+              10-Module Breakdown
+            </button>
+          </div>
+
+          <!-- Compact Filters -->
+          <div id="findings-filter-bar" class="flex flex-wrap items-center gap-2 no-print">
+            <select id="severity-filter-select" onchange="renderFindingsTable()" aria-label="Filter by Severity"
+              class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-slate-200">
+              <option value="ALL">All Severities</option>
+              <option value="Critical">Critical (-20)</option>
+              <option value="High">High (-10)</option>
+              <option value="Medium">Medium (-5)</option>
+              <option value="Low">Low (-2)</option>
+              <option value="Info">Info (0)</option>
+            </select>
+
+            <select id="category-filter-select" onchange="renderFindingsTable()" aria-label="Filter by Category"
+              class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-slate-200">
+              <option value="ALL">All 10 Modules</option>
+              <option value="Security Headers">Security Headers</option>
+              <option value="Cookie Flags">Cookie Flags</option>
+              <option value="HTTPS & Transport">HTTPS &amp; Transport</option>
+              <option value="TLS/SSL">TLS/SSL</option>
+              <option value="DNS/Email Security">DNS/Email Security</option>
+              <option value="Technology Fingerprinting">Technology Fingerprinting</option>
+              <option value="CVE Lookup">CVE Lookup</option>
+              <option value="Subdomain Exposure">Subdomain Exposure</option>
+              <option value="HTML Content Review">HTML Content Review</option>
+              <option value="Standard Files">Standard Files</option>
+            </select>
+
+            <input id="finding-search-input" type="text" oninput="renderFindingsTable()" placeholder="Filter issues..."
+              class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700/80 text-xs text-slate-200 w-40 sm:w-48" />
+          </div>
+        </div>
+
+        <!-- Sub-panel A: Expandable Findings List -->
+        <div id="subpanel-findings" class="space-y-2.5">
+          <div id="findings-list-container" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Sub-panel B: 10-Module Breakdown Grid -->
+        <div id="subpanel-modules" class="hidden space-y-4">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Click any module card to filter its findings.</span>
+            <button id="reset-category-filter-btn" type="button" onclick="setCategoryFilter('ALL')" class="text-cyan-300 hover:underline">
+              Reset Filter
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" id="category-cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- Subtle Footer Disclaimer -->
+      <footer class="text-center text-[11px] text-slate-500 pt-2 pb-4 leading-relaxed">
+        <strong>WebXRay Passive Scanner:</strong> Uses standard browser requests (<code class="text-slate-400">EduSecAnalyzer/1.0</code>) with no port scanning or attack payloads. Results may include false positives and do not replace a full penetration test. Scoring starts at 100 and subtracts capped severity penalties (A: 90+, B: 80+, C: 70+, D: 60+, F: &lt;60).
+      </footer>
+    </section>
+
+    <!-- ==================== VIEW 2: RAW HEADER & HTML INSPECTOR ==================== -->
+    <section id="view-custom" class="hidden space-y-5">
+      <div class="surface-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Raw HTTP Header &amp; HTML Inspector</h2>
+            <p class="text-xs text-slate-400">Paste captured response headers and HTML below to run WebXRay on custom server output.</p>
+          </div>
+          <button id="run-custom-inspector-btn" type="button" onclick="runCustomRawAnalysis()"
+            class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-lg transition">
+            Evaluate &amp; View Results
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="custom-headers-textarea" class="block text-xs font-semibold text-slate-300 mb-1.5">HTTP Response Headers</label>
+            <textarea id="custom-headers-textarea" rows="8" class="w-full p-3.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-200 focus:outline-none focus:border-cyan-500">Server: nginx/1.19.0
+X-Powered-By: PHP/5.6.40
+Set-Cookie: session_id=xyz987; Path=/
+X-Frame-Options: SAMEORIGIN</textarea>
+          </div>
+          <div>
+            <label for="custom-html-textarea" class="block text-xs font-semibold text-slate-300 mb-1.5">HTML Body Source</label>
+            <textarea id="custom-html-textarea" rows="8" class="w-full p-3.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-200 focus:outline-none focus:border-cyan-500">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;meta name="generator" content="WordPress 6.4.2"&gt;
+  &lt;!-- internal staging api_key check on 10.0.14.88 --&gt;
+  &lt;script src="https://code.jquery.com/jquery-1.12.4.min.js"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;form action="http://legacy.example.edu/login" method="POST"&gt;&lt;/form&gt;
+&lt;/body&gt;
+&lt;/html&gt;</textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: BENCHMARK COMPARISON ==================== -->
+
+    <!-- ==================== VIEW 4: PYTHON SOURCE EXPLORER ==================== -->
+
+  </main>
+
+  <script>
+    const EMBEDDED_DATA = {"presets": {"owasp.org": {"tool": "EduSecAnalyzer/1.0 (Passive Website Security Analyzer)", "disclaimer": "Passive educational security assessment only. Uses standard HTTP/TLS/DNS queries. Results may contain false positives (such as backported OS patches) and do not replace an authorized penetration test.", "target_url": "https://www.owasp.org", "hostname": "www.owasp.org", "timestamp": "2026-11-14T15:00:00+00:00", "user_agent": "EduSecAnalyzer/1.0 (College Cybersecurity Lab Project; +https://owasp.org/projects/top-ten)", "scoring": {"final_score": 98, "grade": "A", "base_score": 100, "total_deduction": 2, "formula_explanation": "Score starts at 100. Each finding deducts points by severity (Critical: -20, High: -10, Medium: -5, Low: -2, Info: 0). Deductions in each of the 10 check categories are capped at their category maximum so a single noisy category cannot disproportionately skew the overall posture. Grades follow standard academic thresholds: A (90-100), B (80-89), C (70-79), D (60-69), F (<60).", "severity_counts": {"Critical": 0, "High": 0, "Medium": 0, "Low": 1, "Info": 9}, "category_breakdown": [{"category": "Security Headers", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "Cookie Flags", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 10, "category_score": 10, "issue_count": 0}, {"category": "HTTPS & Transport", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "TLS/SSL", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "DNS/Email Security", "raw_penalty": 2, "capped_penalty": 2, "max_cap": 10, "category_score": 8, "issue_count": 1}, {"category": "Technology Fingerprinting", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 6, "category_score": 6, "issue_count": 0}, {"category": "CVE Lookup", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "Subdomain Exposure", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 6, "category_score": 6, "issue_count": 0}, {"category": "HTML Content Review", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 10, "category_score": 10, "issue_count": 0}, {"category": "Standard Files", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 6, "category_score": 6, "issue_count": 0}]}, "findings": [{"check_name": "DNS/Email Security", "issue": "SPF record uses '~all' (SoftFail) rather than strict '-all'", "severity": "Low", "confidence": "High", "evidence": "SPF TXT: v=spf1 include:_spf.google.com ~all", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Once all legitimate mail senders are verified, tighten SPF from '~all' to '-all' alongside DMARC reject.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "CVE Lookup", "issue": "No known NVD CVEs matched passively disclosed component versions", "severity": "Info", "confidence": "Medium", "evidence": "Checked 0 versioned component(s) against NVD API 2.0 catalog.", "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components", "recommended_fix": "Maintain an internal Software Bill of Materials (SBOM) and run authenticated dependency audits (pip-audit, npm audit) in CI/CD.", "reference_url": "https://nvd.nist.gov/developers/vulnerabilities", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "DNS/Email Security", "issue": "Common DKIM selector(s) verified: google", "severity": "Info", "confidence": "High", "evidence": "Resolved TXT at google._domainkey", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Rotate DKIM 2048-bit RSA or Ed25519 keys periodically.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "Strong Content-Security-Policy (CSP) detected", "severity": "Info", "confidence": "High", "evidence": "Content-Security-Policy: default-src 'self' https:; frame-ancestors 'self'; object-src 'none'", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Continue monitoring CSP violation reports via report-to / report-uri.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "robots.txt present without sensitive path disclosure", "severity": "Info", "confidence": "High", "evidence": "HTTP 200 on /robots.txt", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Keep robots.txt limited to public crawler indexing directives.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "RFC 9116 compliant /.well-known/security.txt present", "severity": "Info", "confidence": "High", "evidence": "Verified Contact and Expires fields in /.well-known/security.txt", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Rotate the Expires field prior to expiration and consider OpenPGP cleartext signing.", "reference_url": "https://securitytxt.org/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "sitemap.xml availability check", "severity": "Info", "confidence": "High", "evidence": "sitemap.xml present=True", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Ensure sitemap.xml lists only intended public pages and excludes staging or internal endpoints.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Subdomain Exposure", "issue": "Public Certificate Transparency footprint (3 hostname(s) in crt.sh)", "severity": "Info", "confidence": "High", "evidence": "Sample hostnames: www.owasp.org, top10.owasp.org, cheatsheetseries.owasp.org", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Review all CT-logged subdomains against your asset inventory and decommission dangling DNS records to prevent subdomain takeover.", "reference_url": "https://www.crt.sh/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "TLS/SSL", "issue": "Valid TLS certificate (78 days remaining)", "severity": "Info", "confidence": "High", "evidence": "Subject=owasp.org, Issuer=Google Trust Services WE1, Expires=Jan 31 23:59:59 2027 GMT", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Maintain automated certificate lifecycle renewal and monitor CT logs.", "reference_url": "https://www.ssllabs.com/ssltest/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Technology Fingerprinting", "issue": "Technology banner identified: cloudflare", "severity": "Info", "confidence": "Low", "evidence": "Header server: cloudflare", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Minimize unnecessary technology disclosure headers where practical.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}]}, "localhost:3000": {"tool": "EduSecAnalyzer/1.0 (Passive Website Security Analyzer)", "disclaimer": "Passive educational security assessment only. Uses standard HTTP/TLS/DNS queries. Results may contain false positives (such as backported OS patches) and do not replace an authorized penetration test.", "target_url": "https://localhost:3000", "hostname": "localhost", "timestamp": "2026-11-14T15:10:00+00:00", "user_agent": "EduSecAnalyzer/1.0 (College Cybersecurity Lab Project; +https://owasp.org/projects/top-ten)", "scoring": {"final_score": 74, "grade": "C", "base_score": 100, "total_deduction": 26, "formula_explanation": "Score starts at 100. Each finding deducts points by severity (Critical: -20, High: -10, Medium: -5, Low: -2, Info: 0). Deductions in each of the 10 check categories are capped at their category maximum so a single noisy category cannot disproportionately skew the overall posture. Grades follow standard academic thresholds: A (90-100), B (80-89), C (70-79), D (60-69), F (<60).", "severity_counts": {"Critical": 0, "High": 0, "Medium": 4, "Low": 3, "Info": 6}, "category_breakdown": [{"category": "Security Headers", "raw_penalty": 12, "capped_penalty": 12, "max_cap": 20, "category_score": 8, "issue_count": 3}, {"category": "Cookie Flags", "raw_penalty": 5, "capped_penalty": 5, "max_cap": 10, "category_score": 5, "issue_count": 1}, {"category": "HTTPS & Transport", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "TLS/SSL", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 20, "category_score": 20, "issue_count": 0}, {"category": "DNS/Email Security", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 10, "category_score": 10, "issue_count": 0}, {"category": "Technology Fingerprinting", "raw_penalty": 2, "capped_penalty": 2, "max_cap": 6, "category_score": 4, "issue_count": 1}, {"category": "CVE Lookup", "raw_penalty": 5, "capped_penalty": 5, "max_cap": 20, "category_score": 15, "issue_count": 1}, {"category": "Subdomain Exposure", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 6, "category_score": 6, "issue_count": 0}, {"category": "HTML Content Review", "raw_penalty": 2, "capped_penalty": 2, "max_cap": 10, "category_score": 8, "issue_count": 1}, {"category": "Standard Files", "raw_penalty": 0, "capped_penalty": 0, "max_cap": 6, "category_score": 6, "issue_count": 0}]}, "findings": [{"check_name": "CVE Lookup", "issue": "CVE-2024-29041 affecting express 4.17.1 (CVSS 6.1)", "severity": "Medium", "confidence": "Medium", "evidence": "Detected express 4.17.1 via Header x-powered-by: Express/4.17.1 -> Express.js before 4.19.2 open redirect via malformed URLs passed to res.location() / res.redirect().", "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components", "recommended_fix": "Upgrade express from 4.17.1 to a current patched release and verify distribution backport status.", "reference_url": "https://nvd.nist.gov/developers/vulnerabilities", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Cookie Flags", "issue": "Cookie 'language' missing HttpOnly flag", "severity": "Medium", "confidence": "High", "evidence": "Set-Cookie: language=en; Path=/; Secure; SameSite=Lax", "owasp_mapping": "A07:2021 - Identification and Authentication Failures", "recommended_fix": "Append '; HttpOnly' to Set-Cookie for 'language' to prevent client-side document.cookie access during XSS.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Security Headers", "issue": "Content-Security-Policy permits unsafe-inline or unsafe-eval", "severity": "Medium", "confidence": "High", "evidence": "Content-Security-Policy: default-src 'self' 'unsafe-inline'; frame-ancestors 'self'", "owasp_mapping": "A03:2021 - Injection", "recommended_fix": "Replace 'unsafe-inline' and 'unsafe-eval' with cryptographic nonces or SHA-256/SHA-384 script hashes.", "reference_url": "https://top10.owasp.org/2021/A03_2021-Injection/", "owasp_url": "https://top10.owasp.org/2021/A03_2021-Injection/"}, {"check_name": "Security Headers", "issue": "[Lab Mode] Wildcard Access-Control-Allow-Origin (*) detected on lab target", "severity": "Medium", "confidence": "High", "evidence": "Access-Control-Allow-Origin: *; Access-Control-Allow-Credentials: false", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Restrict Access-Control-Allow-Origin to trusted origins if sensitive API responses are returned.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "HTML Content Review", "issue": "Sensitive developer comment(s) exposed in HTML source (1)", "severity": "Low", "confidence": "High", "evidence": "<!-- debug token route /rest/admin/application-configuration -->", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Strip developer comments, internal IP references, and TODO/debug notes during build/minification before deploying to production.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "HSTS max-age is shorter than 6 months (15,768,000 seconds)", "severity": "Low", "confidence": "High", "evidence": "Strict-Transport-Security: max-age=86400", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Increase HSTS max-age to at least 31536000 seconds (1 year) and add includeSubDomains.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Technology Fingerprinting", "issue": "Disclosed software version: express 4.17.1", "severity": "Low", "confidence": "Medium", "evidence": "Header x-powered-by: Express/4.17.1", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Suppress verbose version banners (e.g., server_tokens off in nginx, ServerTokens Prod in Apache, expose_php = Off in PHP) and keep express updated.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "DNS/Email Security", "issue": "Common DKIM selector(s) verified: default", "severity": "Info", "confidence": "High", "evidence": "Resolved TXT at default._domainkey", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Rotate DKIM 2048-bit RSA or Ed25519 keys periodically.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "robots.txt present without sensitive path disclosure", "severity": "Info", "confidence": "High", "evidence": "HTTP 200 on /robots.txt", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Keep robots.txt limited to public crawler indexing directives.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "RFC 9116 compliant /.well-known/security.txt present", "severity": "Info", "confidence": "High", "evidence": "Verified Contact and Expires fields in /.well-known/security.txt", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Rotate the Expires field prior to expiration and consider OpenPGP cleartext signing.", "reference_url": "https://securitytxt.org/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "sitemap.xml availability check", "severity": "Info", "confidence": "High", "evidence": "sitemap.xml present=False", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Ensure sitemap.xml lists only intended public pages and excludes staging or internal endpoints.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Subdomain Exposure", "issue": "Public Certificate Transparency footprint (1 hostname(s) in crt.sh)", "severity": "Info", "confidence": "High", "evidence": "Sample hostnames: localhost", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Review all CT-logged subdomains against your asset inventory and decommission dangling DNS records to prevent subdomain takeover.", "reference_url": "https://www.crt.sh/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "TLS/SSL", "issue": "Valid TLS certificate (45 days remaining)", "severity": "Info", "confidence": "High", "evidence": "Subject=localhost, Issuer=mkcert Local Lab CA, Expires=Dec 29 23:59:59 2026 GMT", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Maintain automated certificate lifecycle renewal and monitor CT logs.", "reference_url": "https://www.ssllabs.com/ssltest/", "owasp_url": "https://top10.owasp.org/2021/"}]}, "testphp.vulnweb.com": {"tool": "EduSecAnalyzer/1.0 (Passive Website Security Analyzer)", "disclaimer": "Passive educational security assessment only. Uses standard HTTP/TLS/DNS queries. Results may contain false positives (such as backported OS patches) and do not replace an authorized penetration test.", "target_url": "http://testphp.vulnweb.com", "hostname": "testphp.vulnweb.com", "timestamp": "2026-11-14T15:05:00+00:00", "user_agent": "EduSecAnalyzer/1.0 (College Cybersecurity Lab Project; +https://owasp.org/projects/top-ten)", "scoring": {"final_score": 0, "grade": "F", "base_score": 100, "total_deduction": 119, "formula_explanation": "Score starts at 100. Each finding deducts points by severity (Critical: -20, High: -10, Medium: -5, Low: -2, Info: 0). Deductions in each of the 10 check categories are capped at their category maximum so a single noisy category cannot disproportionately skew the overall posture. Grades follow standard academic thresholds: A (90-100), B (80-89), C (70-79), D (60-69), F (<60).", "severity_counts": {"Critical": 3, "High": 4, "Medium": 6, "Low": 11, "Info": 3}, "category_breakdown": [{"category": "Security Headers", "raw_penalty": 31, "capped_penalty": 20, "max_cap": 20, "category_score": 0, "issue_count": 6}, {"category": "Cookie Flags", "raw_penalty": 12, "capped_penalty": 10, "max_cap": 10, "category_score": 0, "issue_count": 3}, {"category": "HTTPS & Transport", "raw_penalty": 30, "capped_penalty": 20, "max_cap": 20, "category_score": 0, "issue_count": 2}, {"category": "TLS/SSL", "raw_penalty": 20, "capped_penalty": 20, "max_cap": 20, "category_score": 0, "issue_count": 1}, {"category": "DNS/Email Security", "raw_penalty": 10, "capped_penalty": 10, "max_cap": 10, "category_score": 0, "issue_count": 2}, {"category": "Technology Fingerprinting", "raw_penalty": 6, "capped_penalty": 6, "max_cap": 6, "category_score": 0, "issue_count": 3}, {"category": "CVE Lookup", "raw_penalty": 30, "capped_penalty": 20, "max_cap": 20, "category_score": 0, "issue_count": 2}, {"category": "Subdomain Exposure", "raw_penalty": 2, "capped_penalty": 2, "max_cap": 6, "category_score": 4, "issue_count": 1}, {"category": "HTML Content Review", "raw_penalty": 7, "capped_penalty": 7, "max_cap": 10, "category_score": 3, "issue_count": 2}, {"category": "Standard Files", "raw_penalty": 4, "capped_penalty": 4, "max_cap": 6, "category_score": 2, "issue_count": 2}]}, "findings": [{"check_name": "CVE Lookup", "issue": "CVE-2019-11043 affecting php 5.6.40 (CVSS 9.8)", "severity": "Critical", "confidence": "Medium", "evidence": "Detected php 5.6.40 via Header x-powered-by: PHP/5.6.40 -> End-of-life PHP 5.6 branch with multiple unpatched security vulnerabilities including FPM buffer underflow.", "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components", "recommended_fix": "Upgrade php from 5.6.40 to a current patched release and verify distribution backport status.", "reference_url": "https://nvd.nist.gov/developers/vulnerabilities", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "HTTPS & Transport", "issue": "Site serves primary content over unencrypted HTTP", "severity": "Critical", "confidence": "High", "evidence": "Final URL after navigation remained http://testphp.vulnweb.com/", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Provision a valid TLS certificate (e.g., Let's Encrypt) and enforce HTTPS across all endpoints.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "TLS/SSL", "issue": "TLS/SSL handshake unavailable or failed on port 443", "severity": "Critical", "confidence": "High", "evidence": "Connection refused on TCP port 443 (plaintext HTTP lab host)", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Enable TLS 1.2 and TLS 1.3 with a valid X.509 certificate trusted by public root CAs.", "reference_url": "https://www.ssllabs.com/projects/rating-guide/index.html", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "CVE Lookup", "issue": "CVE-2021-23017 affecting nginx 1.19.0 (CVSS 7.7)", "severity": "High", "confidence": "Medium", "evidence": "Detected nginx 1.19.0 via Header server: nginx/1.19.0 -> 1-byte memory overwrite in ngx_resolver_copy() in nginx 0.6.18\u20131.20.0 (Confidence=Medium due to potential OS distribution backports).", "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components", "recommended_fix": "Upgrade nginx from 1.19.0 to a current patched release and verify distribution backport status.", "reference_url": "https://nvd.nist.gov/developers/vulnerabilities", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "HTTPS & Transport", "issue": "HTML form submits user data over unencrypted HTTP", "severity": "High", "confidence": "High", "evidence": "<form action='http://testphp.vulnweb.com/userinfo.php'>", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Ensure every <form action='...'> targets an explicit https:// endpoint.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Security Headers", "issue": "Missing Content-Security-Policy (CSP) header", "severity": "High", "confidence": "High", "evidence": "HTTP response did not include a Content-Security-Policy header.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Add a strict Content-Security-Policy header (e.g., Content-Security-Policy: default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self').", "reference_url": "https://cheatsheetseries.owasp.org/IndexTopTen.html", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "Missing Strict-Transport-Security (HSTS) header", "severity": "High", "confidence": "High", "evidence": "HTTP response omitted Strict-Transport-Security.", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Return Strict-Transport-Security: max-age=31536000; includeSubDomains; preload over HTTPS responses.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Cookie Flags", "issue": "Cookie 'login' missing Secure flag", "severity": "Medium", "confidence": "High", "evidence": "Set-Cookie: login=guest_session_id; Path=/", "owasp_mapping": "A02:2021 - Cryptographic Failures", "recommended_fix": "Append '; Secure' to Set-Cookie for 'login' so it is never transmitted over plaintext HTTP.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Cookie Flags", "issue": "Cookie 'login' missing HttpOnly flag", "severity": "Medium", "confidence": "High", "evidence": "Set-Cookie: login=guest_session_id; Path=/", "owasp_mapping": "A07:2021 - Identification and Authentication Failures", "recommended_fix": "Append '; HttpOnly' to Set-Cookie for 'login' to prevent client-side document.cookie access during XSS.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "DNS/Email Security", "issue": "Missing SPF (Sender Policy Framework) TXT record", "severity": "Medium", "confidence": "High", "evidence": "No v=spf1 TXT record found on testphp.vulnweb.com.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Publish a DNS TXT record on the apex domain (e.g., 'v=spf1 include:_spf.google.com -all').", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "DNS/Email Security", "issue": "Missing DMARC record at _dmarc.<domain>", "severity": "Medium", "confidence": "High", "evidence": "No v=DMARC1 TXT record found at _dmarc.testphp.vulnweb.com.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Publish a DMARC TXT record at _dmarc.<domain> (e.g., 'v=DMARC1; p=quarantine; rua=mailto:dmarc@domain.edu').", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "HTML Content Review", "issue": "External third-party script(s) loaded without Subresource Integrity (SRI) (1)", "severity": "Medium", "confidence": "High", "evidence": "http://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js", "owasp_mapping": "A08:2021 - Software and Data Integrity Failures", "recommended_fix": "Add integrity='sha384-...' and crossorigin='anonymous' attributes to all third-party CDN <script> and <link> tags.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Security Headers", "issue": "Missing anti-clickjacking protection (X-Frame-Options / CSP frame-ancestors)", "severity": "Medium", "confidence": "High", "evidence": "Neither X-Frame-Options nor CSP frame-ancestors directive was found.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Set X-Frame-Options: DENY (or SAMEORIGIN) and include frame-ancestors 'none' or 'self' in CSP.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Cookie Flags", "issue": "Cookie 'login' missing explicit SameSite attribute", "severity": "Low", "confidence": "High", "evidence": "Set-Cookie: login=guest_session_id; Path=/", "owasp_mapping": "A01:2021 - Broken Access Control", "recommended_fix": "Append '; SameSite=Lax' or '; SameSite=Strict' to 'login' to mitigate Cross-Site Request Forgery (CSRF).", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "HTML Content Review", "issue": "Sensitive developer comment(s) exposed in HTML source (1)", "severity": "Low", "confidence": "High", "evidence": "<!-- internal debug admin credentials check in staging 192.168.1.42 before release -->", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Strip developer comments, internal IP references, and TODO/debug notes during build/minification before deploying to production.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "Missing X-Content-Type-Options: nosniff header", "severity": "Low", "confidence": "High", "evidence": "X-Content-Type-Options: <missing>", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Add X-Content-Type-Options: nosniff to prevent MIME-sniffing attacks.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "Missing Referrer-Policy header", "severity": "Low", "confidence": "High", "evidence": "Referrer-Policy header not present in response.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Set Referrer-Policy: strict-origin-when-cross-origin or no-referrer.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Security Headers", "issue": "Missing Permissions-Policy header", "severity": "Low", "confidence": "High", "evidence": "Permissions-Policy header not present in response.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Set Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=() to restrict powerful browser APIs.", "reference_url": "https://securityheaders.com/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "robots.txt discloses sensitive administrative or backup paths", "severity": "Low", "confidence": "High", "evidence": "Disallow directives: /admin/, /backup/", "owasp_mapping": "A01:2021 - Broken Access Control", "recommended_fix": "Do not rely on robots.txt to hide sensitive directories; enforce proper authentication and access control on administrative routes.", "reference_url": "https://top10.owasp.org/2021/", "owasp_url": "https://top10.owasp.org/2021/"}, {"check_name": "Standard Files", "issue": "Missing /.well-known/security.txt vulnerability disclosure policy (RFC 9116)", "severity": "Low", "confidence": "High", "evidence": "HTTP 404/missing at /.well-known/security.txt", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Publish a UTF-8 /.well-known/security.txt file over HTTPS containing mandatory 'Contact:' and 'Expires:' fields per RFC 9116.", "reference_url": "https://www.rfc-editor.org/info/rfc9116/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Subdomain Exposure", "issue": "Non-production / administrative subdomain(s) visible in Certificate Transparency logs (2)", "severity": "Low", "confidence": "High", "evidence": "crt.sh entries: staging.vulnweb.com, admin.vulnweb.com", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Ensure staging/dev/admin subdomains discovered in CT logs are restricted via VPN, Zero-Trust IAP, or private DNS rather than exposed to the public internet.", "reference_url": "https://www.crt.sh/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Technology Fingerprinting", "issue": "Disclosed software version: nginx 1.19.0", "severity": "Low", "confidence": "Medium", "evidence": "Header server: nginx/1.19.0", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Suppress verbose version banners (e.g., server_tokens off in nginx, ServerTokens Prod in Apache, expose_php = Off in PHP) and keep nginx updated.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Technology Fingerprinting", "issue": "Disclosed software version: php 5.6.40", "severity": "Low", "confidence": "Medium", "evidence": "Header x-powered-by: PHP/5.6.40", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Suppress verbose version banners (e.g., server_tokens off in nginx, ServerTokens Prod in Apache, expose_php = Off in PHP) and keep php updated.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Technology Fingerprinting", "issue": "Disclosed software version: dreamweaver 2004", "severity": "Low", "confidence": "High", "evidence": "<meta name='generator' content='Dreamweaver 2004'>", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Suppress verbose version banners (e.g., server_tokens off in nginx, ServerTokens Prod in Apache, expose_php = Off in PHP) and keep dreamweaver updated.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "DNS/Email Security", "issue": "No common DKIM selector discovered via passive check", "severity": "Info", "confidence": "Low", "evidence": "Checked common selectors (default, google, selector1, selector2, k1); custom selectors cannot be enumerated without a sample email header.", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Verify DKIM signing by inspecting 'DKIM-Signature' in an outbound message from the domain.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Standard Files", "issue": "sitemap.xml availability check", "severity": "Info", "confidence": "High", "evidence": "sitemap.xml present=False", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Ensure sitemap.xml lists only intended public pages and excludes staging or internal endpoints.", "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}, {"check_name": "Subdomain Exposure", "issue": "Public Certificate Transparency footprint (3 hostname(s) in crt.sh)", "severity": "Info", "confidence": "High", "evidence": "Sample hostnames: testphp.vulnweb.com, staging.vulnweb.com, admin.vulnweb.com", "owasp_mapping": "A05:2021 - Security Misconfiguration", "recommended_fix": "Review all CT-logged subdomains against your asset inventory and decommission dangling DNS records to prevent subdomain takeover.", "reference_url": "https://www.crt.sh/", "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"}]}}};
+
+    // Rich URL Intelligence Metadata for the 3 Presets + Dynamic URLs
+    const URL_XRAY_METADATA = {
+      "owasp.org": {
+        http: { status: "200 OK", scheme: "HTTPS", redirect: "Yes (301 HTTP -> HTTPS)", server: "cloudflare", final_url: "https://owasp.org/" },
+        tls: { supported: true, protocol: "TLSv1.3", cipher: "TLS_AES_256_GCM_SHA384 (256-bit)", issuer: "Google Trust Services WE1", expiry: "78 days remaining (Valid)" },
+        headers: {
+          "Content-Security-Policy": { present: true, value: "default-src 'self' https:; frame-ancestors 'self'; object-src 'none'" },
+          "Strict-Transport-Security": { present: true, value: "max-age=31536000; includeSubDomains; preload" },
+          "X-Frame-Options": { present: true, value: "SAMEORIGIN" },
+          "X-Content-Type-Options": { present: true, value: "nosniff" },
+          "Referrer-Policy": { present: true, value: "strict-origin-when-cross-origin" },
+          "Permissions-Policy": { present: true, value: "geolocation=(), microphone=(), camera=()" }
+        },
+        cookies_html: {
+          cookies: "__cf_bm (HttpOnly, Secure, SameSite=Lax)",
+          forms: "1 form -> https://owasp.org/search (Encrypted HTTPS)",
+          scripts_sri: "jquery/3.7.1/jquery.min.js (SRI sha384 Verified)",
+          comments: "0 sensitive developer comments exposed"
+        },
+        dns_files: {
+          spf: "v=spf1 include:_spf.google.com ~all (SoftFail)",
+          dmarc: "v=DMARC1; p=reject (Strict Enforcement)",
+          dkim: "Selector verified: google._domainkey",
+          files: "robots.txt (OK) • security.txt (RFC 9116 Valid) • sitemap.xml (OK)"
+        },
+        tech_osint: {
+          stack: "Cloudflare Edge, jQuery 3.7.1",
+          cves: "0 known CVEs in NIST NVD 2.0",
+          subdomains: "www.owasp.org, top10.owasp.org, cheatsheetseries.owasp.org"
+        }
+      },
+      "localhost:3000": {
+        http: { status: "200 OK", scheme: "HTTPS (Local Lab)", redirect: "Yes (HTTP -> HTTPS)", server: "Express/4.17.1", final_url: "https://localhost:3000/#/" },
+        tls: { supported: true, protocol: "TLSv1.3", cipher: "TLS_AES_128_GCM_SHA256 (128-bit)", issuer: "mkcert Local Lab CA", expiry: "45 days remaining (Valid)" },
+        headers: {
+          "Content-Security-Policy": { present: true, value: "default-src 'self' 'unsafe-inline' (Weak: permits unsafe-inline)" },
+          "Strict-Transport-Security": { present: true, value: "max-age=86400 (Short: 1 day instead of 1 year)" },
+          "X-Frame-Options": { present: true, value: "SAMEORIGIN" },
+          "X-Content-Type-Options": { present: true, value: "nosniff" },
+          "Referrer-Policy": { present: true, value: "same-origin" },
+          "Permissions-Policy": { present: true, value: "geolocation=()" }
+        },
+        cookies_html: {
+          cookies: "language=en (Secure, SameSite=Lax — Missing HttpOnly)",
+          forms: "1 form -> https://localhost:3000/rest/user/login (HTTPS)",
+          scripts_sri: "jquery/3.4.1/jquery.min.js (SRI Verified)",
+          comments: "1 debug comment: /rest/admin/application-configuration"
+        },
+        dns_files: {
+          spf: "v=spf1 -all (HardFail)",
+          dmarc: "v=DMARC1; p=quarantine",
+          dkim: "Selector verified: default._domainkey",
+          files: "robots.txt (Disallows /ftp) • security.txt (Valid) • sitemap.xml (404)"
+        },
+        tech_osint: {
+          stack: "Express 4.17.1, jQuery 3.4.1 (OWASP Juice Shop)",
+          cves: "2 CVEs matched: CVE-2024-29041 (Express), CVE-2020-11022 (jQuery)",
+          subdomains: "localhost (Local Lab Environment)"
+        }
+      },
+      "testphp.vulnweb.com": {
+        http: { status: "200 OK", scheme: "Plaintext HTTP (Insecure)", redirect: "No (Stays on port 80 HTTP)", server: "nginx/1.19.0 (PHP/5.6.40)", final_url: "http://testphp.vulnweb.com/" },
+        tls: { supported: false, protocol: "None (Port 443 Closed)", cipher: "None (Unencrypted Cleartext)", issuer: "No Certificate", expiry: "N/A (No TLS)" },
+        headers: {
+          "Content-Security-Policy": { present: false, value: "Missing" },
+          "Strict-Transport-Security": { present: false, value: "Missing" },
+          "X-Frame-Options": { present: false, value: "Missing" },
+          "X-Content-Type-Options": { present: false, value: "Missing" },
+          "Referrer-Policy": { present: false, value: "Missing" },
+          "Permissions-Policy": { present: false, value: "Missing" }
+        },
+        cookies_html: {
+          cookies: "login=guest_session_id (Missing Secure, HttpOnly, SameSite)",
+          forms: "1 form -> http://testphp.vulnweb.com/userinfo.php (Plaintext HTTP!)",
+          scripts_sri: "http://ajax.googleapis.com/.../jquery.min.js (Missing SRI & HTTP)",
+          comments: "1 exposed comment: staging 192.168.1.42 debug credentials note"
+        },
+        dns_files: {
+          spf: "Missing (No v=spf1 TXT record)",
+          dmarc: "Missing (No _dmarc TXT record)",
+          dkim: "None found",
+          files: "robots.txt (Leaks /admin/ & /backup/) • security.txt (Missing)"
+        },
+        tech_osint: {
+          stack: "nginx 1.19.0, PHP 5.6.40, jQuery 1.12.4, Dreamweaver 2004",
+          cves: "4 CVEs: CVE-2019-11043 (PHP 9.8), CVE-2021-23017 (nginx), CVE-2020-11022 & CVE-2019-11358 (jQuery)",
+          subdomains: "testphp.vulnweb.com, staging.vulnweb.com, admin.vulnweb.com"
+        }
+      }
+    };
+
+    const OWASP_TOP_10_CATALOG = [
+      {
+        id: "A01:2021 - Broken Access Control",
+        short: "A01:2021",
+        title: "Broken Access Control",
+        url: "https://top10.owasp.org/2021/",
+        what_we_check: "Cookie SameSite CSRF protections and sensitive /admin or /backup path disclosures in robots.txt.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A02:2021 - Cryptographic Failures",
+        short: "A02:2021",
+        title: "Cryptographic Failures",
+        url: "https://top10.owasp.org/2021/",
+        what_we_check: "HTTPS enforcement, HTTP-to-HTTPS redirect, HSTS header, TLS 1.2/1.3 protocol & cipher strength, Secure cookie flag, and mixed content.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A03:2021 - Injection",
+        short: "A03:2021",
+        title: "Injection (XSS & Script Execution)",
+        url: "https://top10.owasp.org/2021/A03_2021-Injection/",
+        what_we_check: "Content-Security-Policy (CSP) script restrictions (checking for unsafe-inline / unsafe-eval).",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A04:2021 - Insecure Design",
+        short: "A04:2021",
+        title: "Insecure Design",
+        url: "https://top10.owasp.org/2021/A04_2021-Insecure_Design/",
+        what_we_check: "Cross-origin URL leakage via Referrer-Policy and unsafe form submission workflows.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A05:2021 - Security Misconfiguration",
+        short: "A05:2021",
+        title: "Security Misconfiguration",
+        url: "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+        what_we_check: "Security headers (X-Frame-Options, nosniff, Permissions-Policy), DNS SPF/DMARC, server version banners, HTML debug comments, crt.sh staging subdomains, and security.txt.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A06:2021 - Vulnerable and Outdated Components",
+        short: "A06:2021",
+        title: "Vulnerable & Outdated Components",
+        url: "https://top10.owasp.org/2021/",
+        what_we_check: "Passively fingerprinted server, framework, and JS library versions matched against NIST NVD API 2.0 CVEs.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A07:2021 - Identification and Authentication Failures",
+        short: "A07:2021",
+        title: "Identification & Auth Failures",
+        url: "https://top10.owasp.org/2021/",
+        what_we_check: "Session cookie HttpOnly protection against XSS theft and SameSite=None without Secure.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      },
+      {
+        id: "A08:2021 - Software and Data Integrity Failures",
+        short: "A08:2021",
+        title: "Software & Data Integrity Failures",
+        url: "https://top10.owasp.org/2021/",
+        what_we_check: "Subresource Integrity (SRI sha256/sha384 hashes) on external third-party CDN scripts.",
+        already_fixed_msg: "These passive checks did not file any finding under this category. This does not prove the site is secure."
+      }
+    ];
+
+    const SEVERITY_PENALTIES = { Critical: 20, High: 10, Medium: 5, Low: 2, Info: 0 };
+    const CATEGORY_CAPS = {
+      "Security Headers": 20,
+      "Cookie Flags": 10,
+      "HTTPS & Transport": 20,
+      "TLS/SSL": 20,
+      "DNS/Email Security": 10,
+      "Technology Fingerprinting": 6,
+      "CVE Lookup": 20,
+      "Subdomain Exposure": 6,
+      "HTML Content Review": 10,
+      "Standard Files": 6
+    };
+    const LAB_ALLOWLIST = ["localhost", "127.0.0.1", "::1", "dvwa.local", "juiceshop.local", "vulnweb.local"];
+
+    let currentReport = EMBEDDED_DATA.presets["owasp.org"];
+    let currentPresetKey = "owasp.org";
+    let currentOwaspFilter = "ALL";
+    let categoryChartInstance = null;
+
+    function showToast(msg) {
+      const banner = document.getElementById("toast-banner");
+      const text = document.getElementById("toast-text");
+      if (banner && text) {
+        text.textContent = msg;
+        banner.classList.remove("hidden");
+        setTimeout(() => banner.classList.add("hidden"), 3800);
+      }
+    }
+
+    function hideToast() {
+      const banner = document.getElementById("toast-banner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function toggleScanOptions() {
+      const drawer = document.getElementById("scan-options-drawer");
+      if (drawer) drawer.classList.toggle("hidden");
+    }
+
+    function switchMainTab(tabName) {
+      const tabs = ["dashboard", "custom"];
+      tabs.forEach(t => {
+        const view = document.getElementById("view-" + t);
+        const btn = document.getElementById("tab-btn-" + t);
+        if (view) {
+          if (t === tabName) view.classList.remove("hidden");
+          else view.classList.add("hidden");
+        }
+        if (btn) {
+          btn.className = t === tabName
+            ? "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow-sm"
+            : "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white hover:bg-slate-800";
+        }
+      });
+    }
+
+    function switchDashboardSubtab(subtab) {
+      const fPanel = document.getElementById("subpanel-findings");
+      const mPanel = document.getElementById("subpanel-modules");
+      const fBtn = document.getElementById("subtab-findings-btn");
+      const mBtn = document.getElementById("subtab-modules-btn");
+      const filterBar = document.getElementById("findings-filter-bar");
+
+      if (subtab === "findings") {
+        fPanel.classList.remove("hidden");
+        mPanel.classList.add("hidden");
+        filterBar.classList.remove("hidden");
+        fBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition";
+        mBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition";
+      } else {
+        fPanel.classList.add("hidden");
+        mPanel.classList.remove("hidden");
+        filterBar.classList.add("hidden");
+        mBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition";
+        fBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition";
+      }
+    }
+
+    function isAllowlistedHost(hostname) {
+      const clean = (hostname || "").split(":")[0].trim().toLowerCase();
+      return LAB_ALLOWLIST.includes(clean) || clean.endsWith(".localhost");
+    }
+
+    function updateClientSettingsBanner() {
+      const respectRobots = document.getElementById("respect-robots-toggle").checked;
+      const activeLab = document.getElementById("active-lab-toggle").checked;
+      const badge = document.getElementById("lab-allowlist-badge");
+      if (!badge) return;
+      if (activeLab) {
+        badge.textContent = "Lab Probe ON • robots=" + (respectRobots ? "ON" : "OFF");
+        badge.className = "px-2.5 py-0.5 rounded-full bg-amber-950/70 text-amber-300 border border-amber-500/40 font-mono text-[11px]";
+      } else {
+        badge.textContent = "Passive Mode • robots=" + (respectRobots ? "ON" : "OFF");
+        badge.className = "px-2.5 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-700 font-mono text-[11px]";
+      }
+    }
+
+    function onToggleLabMode() {
+      updateClientSettingsBanner();
+      if (EMBEDDED_DATA.presets[currentPresetKey]) loadPreset(currentPresetKey);
+    }
+
+    function loadPreset(presetKey) {
+      const input = document.getElementById("target-url-input");
+      const preset = EMBEDDED_DATA.presets[presetKey];
+      if (!preset) return;
+      currentPresetKey = presetKey;
+      if (input) input.value = preset.target_url;
+      const labToggle = document.getElementById("active-lab-toggle");
+      if (labToggle && presetKey === "localhost:3000") labToggle.checked = true;
+      updateClientSettingsBanner();
+      currentReport = JSON.parse(JSON.stringify(preset));
+      applyLabModeAdjustment(currentReport);
+      renderDashboard(currentReport);
+      switchMainTab("dashboard");
+      showToast("Showing built-in SAMPLE data (not a live scan): " + preset.target_url);
+    }
+
+    function applyLabModeAdjustment(reportObj) {
+      const activeLab = document.getElementById("active-lab-toggle").checked;
+      const host = reportObj.hostname || "";
+      reportObj.findings = reportObj.findings.filter(f => !f.issue.includes("[Lab Mode]") && !f.issue.includes("blocked by safety allowlist"));
+      if (activeLab) {
+        if (!isAllowlistedHost(host)) {
+          reportObj.findings.push({
+            check_name: "Security Headers",
+            issue: "Lab-Only Active Header Mode blocked by safety allowlist",
+            severity: "Info",
+            confidence: "High",
+            evidence: "Target '" + host + "' is not in the local lab allowlist (localhost, 127.0.0.1, dvwa.local, juiceshop.local).",
+            owasp_mapping: "A05:2021 - Security Misconfiguration",
+            owasp_url: "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+            recommended_fix: "Use Lab Mode only on local sandboxed instances."
+          });
+        } else {
+          reportObj.findings.push({
+            check_name: "Security Headers",
+            issue: "[Lab Mode] Wildcard Access-Control-Allow-Origin (*) detected",
+            severity: "Medium",
+            confidence: "High",
+            evidence: "Access-Control-Allow-Origin: * on " + host,
+            owasp_mapping: "A05:2021 - Security Misconfiguration",
+            owasp_url: "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+            recommended_fix: "Restrict Access-Control-Allow-Origin to trusted origins."
+          });
+        }
+      }
+      recomputeScoring(reportObj);
+    }
+
+    function recomputeScoring(reportObj) {
+      const catRaw = {};
+      const catCount = {};
+      const sevCounts = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0 };
+      Object.keys(CATEGORY_CAPS).forEach(c => { catRaw[c] = 0; catCount[c] = 0; });
+
+      const orderMap = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
+      reportObj.findings.sort((a, b) => (orderMap[a.severity] ?? 9) - (orderMap[b.severity] ?? 9));
+
+      reportObj.findings.forEach(f => {
+        const sev = SEVERITY_PENALTIES[f.severity] !== undefined ? f.severity : "Info";
+        sevCounts[sev] = (sevCounts[sev] || 0) + 1;
+        const pen = SEVERITY_PENALTIES[sev] || 0;
+        const cat = CATEGORY_CAPS[f.check_name] !== undefined ? f.check_name : "Security Headers";
+        catRaw[cat] += pen;
+        if (pen > 0) catCount[cat] += 1;
+      });
+
+      let totalDed = 0;
+      const breakdown = Object.keys(CATEGORY_CAPS).map(cat => {
+        const cap = CATEGORY_CAPS[cat];
+        const raw = catRaw[cat] || 0;
+        const capped = Math.min(raw, cap);
+        totalDed += capped;
+        return {
+          category: cat,
+          raw_penalty: raw,
+          capped_penalty: capped,
+          max_cap: cap,
+          category_score: Math.max(0, cap - capped),
+          issue_count: catCount[cat] || 0
+        };
+      });
+
+      const finalScore = Math.max(0, 100 - totalDed);
+      let grade = "F";
+      if (finalScore >= 90) grade = "A";
+      else if (finalScore >= 80) grade = "B";
+      else if (finalScore >= 70) grade = "C";
+      else if (finalScore >= 60) grade = "D";
+
+      reportObj.scoring.final_score = finalScore;
+      reportObj.scoring.grade = grade;
+      reportObj.scoring.total_deduction = totalDed;
+      reportObj.scoring.severity_counts = sevCounts;
+      reportObj.scoring.category_breakdown = breakdown;
+    }
+
+    async function runUrlScan() {
+      const input = document.getElementById("target-url-input");
+      const url = (input ? input.value : "").trim();
+      if (!url) { showToast("Enter a website address first."); return; }
+      showToast("Scanning " + url + " ...");
+      let data;
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: url, active_lab_mode: document.getElementById("active-lab-toggle").checked })
+        });
+        data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Scan failed");
+      } catch (err) {
+        showToast("Scan failed: " + err.message);
+        return;
+      }
+      const snap = data.snapshot, sc = data.scoring, tls = snap.tls || {}, dns = snap.dns || {};
+      const lower = {};
+      Object.entries(snap.headers || {}).forEach(([k, v]) => lower[k.toLowerCase()] = v);
+      const headers = {};
+      ["Content-Security-Policy", "Strict-Transport-Security", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"]
+        .forEach(n => headers[n] = { present: n.toLowerCase() in lower, value: lower[n.toLowerCase()] || "Missing" });
+      const found = name => sc.sorted_findings.filter(f => f.check_name === name).map(f => f.issue).join("; ") || "No findings";
+      const files = Object.entries(snap.standard_files || {}).map(([n, f]) => n + (f.present ? " (found)" : " (missing)")).join(", ");
+
+      currentPresetKey = "custom_url";
+      URL_XRAY_METADATA["custom_url"] = {
+        http: { status: String(snap.status_code), scheme: (snap.final_url || "").startsWith("https:") ? "HTTPS" : "Plaintext HTTP",
+                redirect: snap.http_redirects_to_https ? "Yes (HTTP -> HTTPS)" : "No redirect seen", server: lower["server"] || "Not disclosed", final_url: snap.final_url },
+        tls: { supported: !!tls.supported, protocol: tls.protocol_version || "None", cipher: tls.cipher_name || "None", issuer: tls.issuer || "None",
+               expiry: tls.supported ? tls.days_remaining + " days remaining" : "N/A" },
+        headers: headers,
+        cookies_html: { cookies: found("Cookie Flags"), forms: found("HTTPS & Transport"), scripts_sri: found("HTML Content Review"), comments: found("HTML Content Review") },
+        dns_files: { spf: (dns.spf || [])[0] || "Not found", dmarc: (dns.dmarc || [])[0] || "Not found",
+                     dkim: (dns.dkim_selectors || []).join(", ") || "No common selector found", files: files },
+        tech_osint: { stack: found("Technology Fingerprinting"), cves: found("CVE Lookup"), subdomains: (snap.subdomains || []).slice(0, 8).join(", ") || "None returned" }
+      };
+      currentReport = {
+        tool: "WebXRay/1.0", target_url: snap.target_url, hostname: snap.hostname, timestamp: snap.timestamp, user_agent: snap.user_agent,
+        scoring: sc, findings: sc.sorted_findings
+      };
+      renderDashboard(currentReport);
+      showToast("Scan complete: " + snap.target_url);
+    }
+
+    function runCustomRawAnalysis() {
+      const rawHeadersText = (document.getElementById("custom-headers-textarea").value || "").trim();
+      const rawHtmlText = (document.getElementById("custom-html-textarea").value || "").trim();
+      const findings = [];
+      const headerMap = {};
+      const cookies = [];
+
+      rawHeadersText.split(/\r?\n/).forEach(line => {
+        const idx = line.indexOf(":");
+        if (idx > 0) {
+          const k = line.slice(0, idx).trim().toLowerCase();
+          const v = line.slice(idx + 1).trim();
+          if (k === "set-cookie") cookies.push(v);
+          else headerMap[k] = v;
+        }
+      });
+
+      if (!headerMap["content-security-policy"]) {
+        findings.push({
+          check_name: "Security Headers",
+          issue: "Missing Content-Security-Policy (CSP) header",
+          severity: "High",
+          confidence: "High",
+          evidence: "No Content-Security-Policy header found.",
+          owasp_mapping: "A03:2021 - Injection",
+          owasp_url: "https://top10.owasp.org/2021/A03_2021-Injection/",
+          recommended_fix: "Add Content-Security-Policy: default-src 'self'; object-src 'none'."
+        });
+      }
+      if (!headerMap["strict-transport-security"]) {
+        findings.push({
+          check_name: "Security Headers",
+          issue: "Missing Strict-Transport-Security (HSTS) header",
+          severity: "High",
+          confidence: "High",
+          evidence: "No Strict-Transport-Security header present.",
+          owasp_mapping: "A02:2021 - Cryptographic Failures",
+          owasp_url: "https://top10.owasp.org/2021/",
+          recommended_fix: "Add Strict-Transport-Security: max-age=31536000; includeSubDomains."
+        });
+      }
+      cookies.forEach(c => {
+        const cName = c.split("=")[0].trim();
+        const lower = c.toLowerCase();
+        if (!lower.includes("secure")) {
+          findings.push({
+            check_name: "Cookie Flags",
+            issue: "Cookie '" + cName + "' missing Secure attribute",
+            severity: "Medium",
+            confidence: "High",
+            evidence: "Set-Cookie: " + c,
+            owasp_mapping: "A02:2021 - Cryptographic Failures",
+            owasp_url: "https://top10.owasp.org/2021/",
+            recommended_fix: "Append '; Secure' to Set-Cookie."
+          });
+        }
+        if (!lower.includes("httponly")) {
+          findings.push({
+            check_name: "Cookie Flags",
+            issue: "Cookie '" + cName + "' missing HttpOnly attribute",
+            severity: "Medium",
+            confidence: "High",
+            evidence: "Set-Cookie: " + c,
+            owasp_mapping: "A07:2021 - Identification and Authentication Failures",
+            owasp_url: "https://top10.owasp.org/2021/",
+            recommended_fix: "Append '; HttpOnly' to Set-Cookie."
+          });
+        }
+      });
+      ["server", "x-powered-by"].forEach(h => {
+        if (headerMap[h]) {
+          findings.push({
+            check_name: "Technology Fingerprinting",
+            issue: "Disclosed technology banner in " + h + ": " + headerMap[h],
+            severity: "Low",
+            confidence: "High",
+            evidence: h + ": " + headerMap[h],
+            owasp_mapping: "A05:2021 - Security Misconfiguration",
+            owasp_url: "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+            recommended_fix: "Suppress verbose version banners."
+          });
+        }
+      });
+      if (rawHtmlText.includes("jquery-1.12.4") || rawHtmlText.includes("jquery/1.12.4")) {
+        findings.push({
+          check_name: "CVE Lookup",
+          issue: "CVE-2020-11022 affecting jQuery 1.12.4 (CVSS 6.1)",
+          severity: "Medium",
+          confidence: "High",
+          evidence: "Matched jquery-1.12.4 against NIST NVD API 2.0 catalog",
+          owasp_mapping: "A06:2021 - Vulnerable and Outdated Components",
+          owasp_url: "https://nvd.nist.gov/developers/vulnerabilities",
+          recommended_fix: "Upgrade jQuery to >= 3.7.1 and add SRI hashes."
+        });
+      }
+      if ((headerMap["x-powered-by"] || "").includes("5.6.40")) {
+        findings.push({
+          check_name: "CVE Lookup",
+          issue: "CVE-2019-11043 affecting end-of-life PHP 5.6.40 (CVSS 9.8)",
+          severity: "Critical",
+          confidence: "Medium",
+          evidence: "X-Powered-By: " + headerMap["x-powered-by"],
+          owasp_mapping: "A06:2021 - Vulnerable and Outdated Components",
+          owasp_url: "https://nvd.nist.gov/developers/vulnerabilities",
+          recommended_fix: "Upgrade PHP to a supported 8.2/8.3 release."
+        });
+      }
+      if (rawHtmlText.includes('action="http://')) {
+        findings.push({
+          check_name: "HTTPS & Transport",
+          issue: "Form action submits data over plaintext HTTP",
+          severity: "High",
+          confidence: "High",
+          evidence: 'Found <form action="http://..."> in HTML body',
+          owasp_mapping: "A02:2021 - Cryptographic Failures",
+          owasp_url: "https://top10.owasp.org/2021/",
+          recommended_fix: "Point all form action URLs to https:// endpoints."
+        });
+      }
+
+      currentPresetKey = "custom_raw";
+      URL_XRAY_METADATA["custom_raw"] = {
+        http: { status: "200 (Raw Input)", scheme: "Custom Inspection", redirect: "N/A", server: headerMap["server"] || "Not specified", final_url: "custom://raw-inspection" },
+        tls: { supported: false, protocol: "Raw Header Mode", cipher: "N/A", issuer: "N/A", expiry: "N/A" },
+        headers: {
+          "Content-Security-Policy": { present: Boolean(headerMap["content-security-policy"]), value: headerMap["content-security-policy"] || "Missing" },
+          "Strict-Transport-Security": { present: Boolean(headerMap["strict-transport-security"]), value: headerMap["strict-transport-security"] || "Missing" },
+          "X-Frame-Options": { present: Boolean(headerMap["x-frame-options"]), value: headerMap["x-frame-options"] || "Missing" },
+          "X-Content-Type-Options": { present: Boolean(headerMap["x-content-type-options"]), value: headerMap["x-content-type-options"] || "Missing" },
+          "Referrer-Policy": { present: Boolean(headerMap["referrer-policy"]), value: headerMap["referrer-policy"] || "Missing" },
+          "Permissions-Policy": { present: Boolean(headerMap["permissions-policy"]), value: headerMap["permissions-policy"] || "Missing" }
+        },
+        cookies_html: {
+          cookies: cookies.join(" | ") || "None",
+          forms: rawHtmlText.includes('action="http://') ? "Plaintext HTTP form detected" : "No insecure form detected",
+          scripts_sri: rawHtmlText.includes("integrity=") ? "SRI attribute present" : "External script missing SRI",
+          comments: rawHtmlText.includes("<!--") ? "HTML comment block detected" : "0 comments"
+        },
+        dns_files: { spf: "N/A (Raw mode)", dmarc: "N/A", dkim: "N/A", files: "N/A" },
+        tech_osint: {
+          stack: [headerMap["server"], headerMap["x-powered-by"]].filter(Boolean).join(", ") || "Custom HTML",
+          cves: findings.filter(f => f.check_name === "CVE Lookup").map(f => f.issue).join("; ") || "None",
+          subdomains: "custom-inspector.local"
+        }
+      };
+
+      currentReport = {
+        tool: "WebXRay/1.0 (Custom Raw Inspection)",
+        target_url: "custom://raw-inspection",
+        hostname: "custom-inspector.local",
+        timestamp: new Date().toISOString(),
+        user_agent: "EduSecAnalyzer/1.0",
+        scoring: {
+          final_score: 100,
+          grade: "A",
+          base_score: 100,
+          total_deduction: 0,
+          formula_explanation: EMBEDDED_DATA.presets["owasp.org"].scoring.formula_explanation,
+          severity_counts: {},
+          category_breakdown: []
+        },
+        findings: findings
+      };
+      recomputeScoring(currentReport);
+      renderDashboard(currentReport);
+      switchMainTab("dashboard");
+      showToast("Evaluated custom headers & HTML (" + findings.length + " findings).");
+    }
+
+    function filterBySeverityClick(sevName) {
+      const sel = document.getElementById("severity-filter-select");
+      if (sel) {
+        sel.value = sel.value === sevName ? "ALL" : sevName;
+        switchDashboardSubtab("findings");
+        renderFindingsTable();
+        showToast("Filtered findings by severity: " + sel.value);
+      }
+    }
+
+    function renderSeverityMixWidget(sc, totalFindingsCount) {
+      const total = Math.max(1, totalFindingsCount);
+      const badgeEl = document.getElementById("severity-total-badge");
+      if (badgeEl) badgeEl.textContent = totalFindingsCount + " total";
+
+      const specs = [
+        { key: "Critical", color: "#f43f5e", bg: "bg-rose-500", text: "text-rose-300", pen: "-20 pts" },
+        { key: "High",     color: "#f97316", bg: "bg-orange-500", text: "text-orange-300", pen: "-10 pts" },
+        { key: "Medium",   color: "#f59e0b", bg: "bg-amber-500", text: "text-amber-300", pen: "-5 pts" },
+        { key: "Low",      color: "#38bdf8", bg: "bg-sky-400", text: "text-sky-300", pen: "-2 pts" },
+        { key: "Info",     color: "#64748b", bg: "bg-slate-500", text: "text-slate-300", pen: "0 pts" }
+      ];
+
+      // 1. Multi-segment top progress bar
+      const stackedBar = document.getElementById("severity-stacked-bar");
+      if (stackedBar) {
+        stackedBar.innerHTML = specs.map(s => {
+          const c = sc.severity_counts[s.key] || 0;
+          const pct = (c / total) * 100;
+          if (pct <= 0) return "";
+          return `<div class="${s.bg} h-full transition-all duration-300" style="width: ${pct}%" title="${s.key}: ${c}"></div>`;
+        }).join("");
+      }
+
+      // 2. Interactive clickable severity rows
+      const barsContainer = document.getElementById("severity-mix-interactive-bars");
+      if (barsContainer) {
+        barsContainer.innerHTML = specs.map(s => {
+          const count = sc.severity_counts[s.key] || 0;
+          const pct = Math.round((count / total) * 100);
+          return `<button type="button" onclick="filterBySeverityClick('${s.key}')" class="w-full text-left p-2 rounded-xl surface-subtle hover:bg-slate-900 transition block">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${s.bg}"></span>
+                <span class="font-semibold text-white">${s.key}</span>
+                <span class="text-[10px] font-mono text-slate-500">(${s.pen})</span>
+              </div>
+              <div class="font-mono text-xs">
+                <span class="font-bold ${s.text}">${count}</span>
+                <span class="text-[10px] text-slate-500 ml-1">${pct}%</span>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+              <div class="${s.bg} h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </button>`;
+        }).join("");
+      }
+    }
+
+    function renderUrlIntelGrid(report) {
+      const meta = URL_XRAY_METADATA[currentPresetKey] || URL_XRAY_METADATA["owasp.org"];
+      const pill = document.getElementById("xray-url-pill");
+      if (pill) pill.textContent = report.target_url;
+
+      const headerRows = Object.entries(meta.headers || {}).map(([hName, hObj]) => {
+        const badge = hObj.present
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono">Present</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-mono">Missing</span>`;
+        return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-800/60 last:border-0">
+          <span class="font-mono text-[11px] text-slate-300">${escapeHtml(hName)}</span>
+          ${badge}
+        </div>`;
+      }).join("");
+
+      const grid = document.getElementById("url-intel-grid");
+      if (!grid) return;
+      grid.innerHTML = `
+        <!-- Card 1: HTTP & Transport Info -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">1. HTTP &amp; Server Info</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300">${escapeHtml(meta.http.status)}</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Final URL:</span><span class="font-mono text-white truncate">${escapeHtml(meta.http.final_url)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Transport:</span><span class="font-semibold ${meta.http.scheme.includes('HTTPS') ? 'text-emerald-300' : 'text-rose-400'}">${escapeHtml(meta.http.scheme)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">HTTPS Redirect:</span><span class="text-slate-200">${escapeHtml(meta.http.redirect)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Server Banner:</span><span class="font-mono text-amber-300">${escapeHtml(meta.http.server)}</span></div>
+          </div>
+        </div>
+
+        <!-- Card 2: SSL / TLS Certificate Info -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">2. SSL / TLS Certificate</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded ${meta.tls.supported ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">${meta.tls.supported ? 'Active' : 'Missing'}</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Protocol:</span><span class="font-mono text-white">${escapeHtml(meta.tls.protocol)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Cipher Suite:</span><span class="font-mono text-slate-200 truncate">${escapeHtml(meta.tls.cipher)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Issuer CA:</span><span class="text-slate-200 truncate">${escapeHtml(meta.tls.issuer)}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Validity:</span><span class="font-semibold ${meta.tls.supported ? 'text-emerald-300' : 'text-rose-400'}">${escapeHtml(meta.tls.expiry)}</span></div>
+          </div>
+        </div>
+
+        <!-- Card 3: 6 Core Security Headers -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">3. Security Headers</span>
+            <span class="text-[11px] text-slate-400">6 Core Policies</span>
+          </div>
+          <div class="divide-y divide-slate-800/50">
+            ${headerRows}
+          </div>
+        </div>
+
+        <!-- Card 4: Cookies, Forms & HTML Content -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">4. Cookies &amp; HTML DOM</span>
+            <span class="text-[11px] text-slate-400">Passive Parse</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div><span class="text-slate-400">Set-Cookie:</span> <span class="font-mono text-[11px] text-slate-200">${escapeHtml(meta.cookies_html.cookies)}</span></div>
+            <div><span class="text-slate-400">Forms:</span> <span class="text-slate-200">${escapeHtml(meta.cookies_html.forms)}</span></div>
+            <div><span class="text-slate-400">External Scripts:</span> <span class="text-slate-200">${escapeHtml(meta.cookies_html.scripts_sri)}</span></div>
+            <div><span class="text-slate-400">HTML Comments:</span> <span class="text-slate-200">${escapeHtml(meta.cookies_html.comments)}</span></div>
+          </div>
+        </div>
+
+        <!-- Card 5: DNS Email & Standard Files -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">5. DNS &amp; Standard Files</span>
+            <span class="text-[11px] text-slate-400">SPF / DMARC</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div><span class="text-slate-400">SPF Record:</span> <span class="font-mono text-[11px] text-slate-200">${escapeHtml(meta.dns_files.spf)}</span></div>
+            <div><span class="text-slate-400">DMARC Policy:</span> <span class="font-mono text-[11px] text-slate-200">${escapeHtml(meta.dns_files.dmarc)}</span></div>
+            <div><span class="text-slate-400">DKIM Status:</span> <span class="text-slate-200">${escapeHtml(meta.dns_files.dkim)}</span></div>
+            <div><span class="text-slate-400">Standard Files:</span> <span class="text-slate-200">${escapeHtml(meta.dns_files.files)}</span></div>
+          </div>
+        </div>
+
+        <!-- Card 6: Tech Stack, NVD CVEs & Subdomains -->
+        <div class="surface-subtle rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">6. Tech, CVEs &amp; crt.sh</span>
+            <span class="text-[11px] text-slate-400">OSINT</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div><span class="text-slate-400">Detected Stack:</span> <span class="font-semibold text-white">${escapeHtml(meta.tech_osint.stack)}</span></div>
+            <div><span class="text-slate-400">NIST NVD CVEs:</span> <span class="${meta.tech_osint.cves.startsWith('0') ? 'text-emerald-300' : 'text-rose-300 font-semibold'}">${escapeHtml(meta.tech_osint.cves)}</span></div>
+            <div><span class="text-slate-400">CT Subdomains:</span> <span class="font-mono text-[11px] text-cyan-200">${escapeHtml(meta.tech_osint.subdomains)}</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setOwaspFilter(mode) {
+      currentOwaspFilter = mode;
+      const btns = {
+        ALL: document.getElementById("owasp-filter-all-btn"),
+        FIXABLE: document.getElementById("owasp-filter-fixable-btn"),
+        FIXED: document.getElementById("owasp-filter-fixed-btn")
+      };
+      Object.entries(btns).forEach(([k, btn]) => {
+        if (!btn) return;
+        if (k === mode) {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500 text-slate-950 transition";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition";
+        }
+      });
+      renderOwaspChecklist(currentReport);
+    }
+
+    function renderOwaspChecklist(report) {
+      const penaltyFindings = (report.findings || []).filter(f => f.severity !== "Info");
+      const items = OWASP_TOP_10_CATALOG.map(cat => {
+        const matchingIssues = penaltyFindings.filter(f => (f.owasp_mapping || "").startsWith(cat.short));
+        return {
+          ...cat,
+          isFixed: matchingIssues.length === 0,
+          issues: matchingIssues
+        };
+      });
+
+      const fixableCount = items.filter(i => !i.isFixed).length;
+      const fixedCount = items.filter(i => i.isFixed).length;
+
+      const summaryStrip = document.getElementById("owasp-summary-strip");
+      if (summaryStrip) {
+        summaryStrip.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-rose-300">Can Be Fixed (Action Needed)</div>
+              <div class="text-xs text-slate-300 mt-0.5">OWASP categories with open security gaps on this URL</div>
+            </div>
+            <span class="text-2xl font-black text-rose-300 font-mono">${fixableCount}</span>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">No Issues Flagged</div>
+              <div class="text-xs text-slate-300 mt-0.5">Categories with no findings from these passive checks</div>
+            </div>
+            <span class="text-2xl font-black text-emerald-300 font-mono">${fixedCount}</span>
+          </div>
+        `;
+      }
+
+      const filtered = items.filter(item => {
+        if (currentOwaspFilter === "FIXABLE") return !item.isFixed;
+        if (currentOwaspFilter === "FIXED") return item.isFixed;
+        return true;
+      });
+
+      const grid = document.getElementById("owasp-checklist-grid");
+      if (!grid) return;
+
+      grid.innerHTML = filtered.map(item => {
+        if (item.isFixed) {
+          return `<div class="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex flex-col justify-between space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-mono font-bold text-emerald-400">${escapeHtml(item.short)}</span>
+                <h4 class="text-sm font-bold text-white"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${escapeHtml(item.title)}</a></h4>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold shrink-0">
+                &#10003; Not Flagged
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">${escapeHtml(item.what_we_check)}</p>
+            <div class="p-2.5 rounded-lg bg-slate-950/70 border border-emerald-500/20 text-xs text-emerald-200">
+              <strong>Note:</strong> ${escapeHtml(item.already_fixed_msg)}
+            </div>
+          </div>`;
+        } else {
+          const issueBullets = item.issues.map(iss => `
+            <div class="p-2.5 rounded-lg bg-slate-950/80 border border-rose-500/25 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-rose-200 text-xs">${escapeHtml(iss.issue)}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">${escapeHtml(iss.severity)}</span>
+              </div>
+              <div class="text-[11px] text-cyan-300"><strong>How to Fix:</strong> ${escapeHtml(iss.recommended_fix)}</div>
+            </div>
+          `).join("");
+
+          return `<div class="p-4 rounded-xl bg-rose-950/20 border border-rose-500/35 flex flex-col justify-between space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-mono font-bold text-rose-400">${escapeHtml(item.short)}</span>
+                <h4 class="text-sm font-bold text-white"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${escapeHtml(item.title)}</a></h4>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-bold shrink-0">
+                Can Be Fixed (${item.issues.length})
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">${escapeHtml(item.what_we_check)}</p>
+            <div class="space-y-2">
+              ${issueBullets}
+            </div>
+          </div>`;
+        }
+      }).join("");
+    }
+
+    function renderDashboard(report) {
+      const sc = report.scoring;
+      document.getElementById("active-target-readout").textContent = report.target_url;
+      document.getElementById("scan-timestamp-readout").textContent = (report.timestamp || "").slice(0, 19) + "Z";
+      document.getElementById("score-numeric-readout").textContent = sc.final_score;
+      document.getElementById("total-deduction-readout").textContent = "-" + sc.total_deduction;
+      document.getElementById("total-findings-readout").textContent = report.findings.length;
+
+      const circle = document.getElementById("score-gauge-circle");
+      const circumference = 314.16;
+      circle.style.strokeDashoffset = String(circumference - (sc.final_score / 100) * circumference);
+
+      const gradeBadge = document.getElementById("grade-letter-badge");
+      gradeBadge.textContent = sc.grade;
+      if (sc.grade === "A") {
+        circle.setAttribute("stroke", "#10b981");
+        gradeBadge.className = "px-3.5 py-1 rounded-xl text-xl font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0";
+      } else if (sc.grade === "B" || sc.grade === "C") {
+        circle.setAttribute("stroke", "#f59e0b");
+        gradeBadge.className = "px-3.5 py-1 rounded-xl text-xl font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0";
+      } else {
+        circle.setAttribute("stroke", "#f43f5e");
+        gradeBadge.className = "px-3.5 py-1 rounded-xl text-xl font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0";
+      }
+
+      const pillsRow = document.getElementById("severity-pills-row");
+      const sevColors = {
+        Critical: "bg-rose-500/10 text-rose-300 border-rose-500/25",
+        High: "bg-orange-500/10 text-orange-300 border-orange-500/25",
+        Medium: "bg-amber-500/10 text-amber-300 border-amber-500/25",
+        Low: "bg-sky-500/10 text-sky-300 border-sky-500/25",
+        Info: "bg-slate-800/80 text-slate-300 border-slate-700"
+      };
+      pillsRow.innerHTML = ["Critical", "High", "Medium", "Low", "Info"].map(s => {
+        const count = sc.severity_counts[s] || 0;
+        return `<button type="button" onclick="filterBySeverityClick('${s}')" class="py-1.5 px-1 rounded-lg border ${sevColors[s]} hover:opacity-80 transition">
+          <div class="font-bold text-xs">${count}</div>
+          <div class="text-[9px] uppercase opacity-75">${s}</div>
+        </button>`;
+      }).join("");
+
+      const grid = document.getElementById("category-cards-grid");
+      grid.innerHTML = sc.category_breakdown.map(c => {
+        const pct = Math.round(((c.max_cap - c.capped_penalty) / c.max_cap) * 100);
+        const barColor = c.capped_penalty === 0 ? "bg-emerald-500" : (c.capped_penalty >= c.max_cap * 0.6 ? "bg-rose-500" : "bg-amber-500");
+        return `<button type="button" onclick="setCategoryFilter('${c.category}')" class="text-left p-3.5 rounded-xl surface-subtle hover:border-cyan-500/40 transition">
+          <div class="flex items-center justify-between text-xs font-semibold text-white gap-2">
+            <span class="truncate">${c.category}</span>
+            <span class="font-mono text-[11px] shrink-0 ${c.capped_penalty > 0 ? 'text-rose-400' : 'text-emerald-400'}">-${c.capped_penalty}/${c.max_cap}</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2.5">
+            <div class="h-full ${barColor}" style="width: ${pct}%"></div>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-400">${c.issue_count} issue(s)</div>
+        </button>`;
+      }).join("");
+
+      renderSeverityMixWidget(sc, (report.findings || []).length);
+      renderUrlIntelGrid(report);
+      renderOwaspChecklist(report);
+      renderCharts(sc);
+      renderFindingsTable();
+    }
+
+    function setCategoryFilter(categoryName) {
+      const sel = document.getElementById("category-filter-select");
+      if (sel) {
+        sel.value = categoryName;
+        switchDashboardSubtab("findings");
+        renderFindingsTable();
+      }
+    }
+
+    function renderCharts(sc) {
+      if (typeof Chart === "undefined") return;
+
+      const catLabels = sc.category_breakdown.map(c => c.category);
+      const cappedPenalties = sc.category_breakdown.map(c => c.capped_penalty);
+      const remainingScores = sc.category_breakdown.map(c => Math.max(0, c.max_cap - c.capped_penalty));
+
+      const catCtx = document.getElementById("category-chart-canvas").getContext("2d");
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(catCtx, {
+        type: "bar",
+        data: {
+          labels: catLabels,
+          datasets: [
+            { label: "Retained", data: remainingScores, backgroundColor: "rgba(16, 185, 129, 0.82)", borderRadius: 4 },
+            { label: "Penalty", data: cappedPenalties, backgroundColor: "rgba(244, 63, 94, 0.85)", borderRadius: 4 }
+          ]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { color: "rgba(51, 65, 85, 0.35)" }, ticks: { color: "#94a3b8", font: { size: 10 } } },
+            y: { stacked: true, grid: { display: false }, ticks: { color: "#cbd5e1", font: { size: 10 } } }
+          },
+          plugins: {
+            legend: { labels: { color: "#cbd5e1", boxWidth: 10, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function toggleFindingDetail(idx) {
+      const el = document.getElementById("finding-detail-" + idx);
+      if (el) el.classList.toggle("hidden");
+    }
+
+    function renderFindingsTable() {
+      const sevFilter = document.getElementById("severity-filter-select").value;
+      const catFilter = document.getElementById("category-filter-select").value;
+      const query = (document.getElementById("finding-search-input").value || "").toLowerCase().trim();
+
+      const badgeStyles = {
+        Critical: "bg-rose-500/15 text-rose-300 border-rose-500/35",
+        High: "bg-orange-500/15 text-orange-300 border-orange-500/35",
+        Medium: "bg-amber-500/15 text-amber-300 border-amber-500/35",
+        Low: "bg-sky-500/15 text-sky-300 border-sky-500/35",
+        Info: "bg-slate-800 text-slate-300 border-slate-700"
+      };
+
+      const filtered = (currentReport.findings || []).filter(f => {
+        if (sevFilter !== "ALL" && f.severity !== sevFilter) return false;
+        if (catFilter !== "ALL" && f.check_name !== catFilter) return false;
+        if (query) {
+          const hay = (f.issue + " " + f.evidence + " " + f.owasp_mapping + " " + f.recommended_fix + " " + f.check_name).toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById("findings-list-container");
+      if (!filtered.length) {
+        container.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 surface-subtle rounded-xl">No findings match the current filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((f, idx) => {
+        const cls = badgeStyles[f.severity] || badgeStyles.Info;
+        const pen = SEVERITY_PENALTIES[f.severity] || 0;
+        const owaspUrl = f.owasp_url || "https://top10.owasp.org/2021/";
+        return `<div class="surface-subtle rounded-xl overflow-hidden transition">
+          <button type="button" onclick="toggleFindingDetail(${idx})" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border shrink-0 ${cls}">${escapeHtml(f.severity)}</span>
+              <span class="text-xs font-semibold text-white truncate">${escapeHtml(f.issue)}</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] shrink-0">
+              <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">${escapeHtml(f.check_name)}</span>
+              <span class="font-mono ${pen > 0 ? 'text-rose-400' : 'text-slate-500'}">${pen > 0 ? '-' + pen + ' pts' : '0 pts'}</span>
+              <span class="text-cyan-400 font-medium">Details &darr;</span>
+            </div>
+          </button>
+          <div id="finding-detail-${idx}" class="hidden px-4 pb-4 pt-2 border-t border-slate-800/80 bg-slate-950/60 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="space-y-1">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Evidence (Confidence: ${escapeHtml(f.confidence)})</div>
+              <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 font-mono text-[11px] text-cyan-200 break-all">${escapeHtml(f.evidence)}</div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recommended Fix</span>
+                <a href="${escapeHtml(owaspUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-400 hover:underline">${escapeHtml(f.owasp_mapping)}</a>
+              </div>
+              <p class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 leading-relaxed">${escapeHtml(f.recommended_fix)}</p>
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function downloadJsonReport() {
+      const dataStr = JSON.stringify(currentReport, null, 2);
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const cleanHost = (currentReport.hostname || "target").replace(/[^a-z0-9.-]/gi, "_");
+      a.href = url;
+      a.download = "webxray_report_" + cleanHost + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Exported JSON report.");
+    }
+
+    function downloadHtmlReport() {
+      const sc = currentReport.scoring;
+      const rows = (currentReport.findings || []).map(f => `
+        <tr>
+          <td><strong>${escapeHtml(f.severity)}</strong></td>
+          <td>${escapeHtml(f.check_name)}</td>
+          <td>${escapeHtml(f.issue)}</td>
+          <td>${escapeHtml(f.confidence)}</td>
+          <td><code>${escapeHtml(f.evidence)}</code></td>
+          <td><a href="${escapeHtml(f.owasp_url || 'https://top10.owasp.org/2021/')}">${escapeHtml(f.owasp_mapping)}</a></td>
+          <td>${escapeHtml(f.recommended_fix)}</td>
+        </tr>`).join("");
+
+      const standaloneHtml = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>WebXRay Security Assessment - ${escapeHtml(currentReport.target_url)}</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; color: #0f172a; line-height: 1.5; }
+  .disclaimer { background: #fef3c7; border-left: 4px solid #d97706; padding: 1rem; margin-bottom: 1.5rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.88rem; }
+  th, td { border: 1px solid #cbd5e1; padding: 0.6rem; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  code { background: #f1f5f9; padding: 0.15rem 0.3rem; border-radius: 4px; word-break: break-all; }
+</style></head>
+<body>
+  <div class="disclaimer"><strong>WebXRay Passive Security Assessment Disclaimer:</strong> Generated using strictly passive HTTP/TLS/DNS/CT checks. Not a replacement for an authorized penetration test.</div>
+  <h1>WebXRay Security Report: ${escapeHtml(currentReport.target_url)}</h1>
+  <p><strong>Overall Score:</strong> ${sc.final_score}/100 (Grade ${escapeHtml(sc.grade)}) &bull; <strong>Generated:</strong> ${escapeHtml(currentReport.timestamp)}</p>
+  <p><strong>Scoring Formula:</strong> ${escapeHtml(sc.formula_explanation)}</p>
+  <table>
+    <thead><tr><th>Severity</th><th>Category</th><th>Issue</th><th>Confidence</th><th>Evidence</th><th>OWASP Top 10:2021</th><th>Recommended Fix</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+</body></html>`;
+
+      const blob = new Blob([standaloneHtml], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const cleanHost = (currentReport.hostname || "target").replace(/[^a-z0-9.-]/gi, "_");
+      a.href = url;
+      a.download = "webxray_report_" + cleanHost + ".html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Downloaded HTML report.");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderDashboard(currentReport);
+    });
+  </script>
+</body>
+</html>

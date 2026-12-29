@@ -1,0 +1,249 @@
+{
+  "tool": "EduSecAnalyzer/1.0 (Passive Website Security Analyzer)",
+  "disclaimer": "Passive educational security assessment only. Uses standard HTTP/TLS/DNS queries. Results may contain false positives (such as backported OS patches) and do not replace an authorized penetration test.",
+  "target_url": "https://localhost:3000",
+  "hostname": "localhost",
+  "timestamp": "2026-11-14T15:10:00+00:00",
+  "user_agent": "EduSecAnalyzer/1.0 (College Cybersecurity Lab Project; +https://owasp.org/projects/top-ten)",
+  "scoring": {
+    "final_score": 74,
+    "grade": "C",
+    "base_score": 100,
+    "total_deduction": 26,
+    "formula_explanation": "Score starts at 100. Each finding deducts points by severity (Critical: -20, High: -10, Medium: -5, Low: -2, Info: 0). Deductions in each of the 10 check categories are capped at their category maximum so a single noisy category cannot disproportionately skew the overall posture. Grades follow standard academic thresholds: A (90-100), B (80-89), C (70-79), D (60-69), F (<60).",
+    "severity_counts": {
+      "Critical": 0,
+      "High": 0,
+      "Medium": 4,
+      "Low": 3,
+      "Info": 6
+    },
+    "category_breakdown": [
+      {
+        "category": "Security Headers",
+        "raw_penalty": 12,
+        "capped_penalty": 12,
+        "max_cap": 20,
+        "category_score": 8,
+        "issue_count": 3
+      },
+      {
+        "category": "Cookie Flags",
+        "raw_penalty": 5,
+        "capped_penalty": 5,
+        "max_cap": 10,
+        "category_score": 5,
+        "issue_count": 1
+      },
+      {
+        "category": "HTTPS & Transport",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "TLS/SSL",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "DNS/Email Security",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 10,
+        "category_score": 10,
+        "issue_count": 0
+      },
+      {
+        "category": "Technology Fingerprinting",
+        "raw_penalty": 2,
+        "capped_penalty": 2,
+        "max_cap": 6,
+        "category_score": 4,
+        "issue_count": 1
+      },
+      {
+        "category": "CVE Lookup",
+        "raw_penalty": 5,
+        "capped_penalty": 5,
+        "max_cap": 20,
+        "category_score": 15,
+        "issue_count": 1
+      },
+      {
+        "category": "Subdomain Exposure",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 6,
+        "category_score": 6,
+        "issue_count": 0
+      },
+      {
+        "category": "HTML Content Review",
+        "raw_penalty": 2,
+        "capped_penalty": 2,
+        "max_cap": 10,
+        "category_score": 8,
+        "issue_count": 1
+      },
+      {
+        "category": "Standard Files",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 6,
+        "category_score": 6,
+        "issue_count": 0
+      }
+    ]
+  },
+  "findings": [
+    {
+      "check_name": "CVE Lookup",
+      "issue": "CVE-2024-29041 affecting express 4.17.1 (CVSS 6.1)",
+      "severity": "Medium",
+      "confidence": "Medium",
+      "evidence": "Detected express 4.17.1 via Header x-powered-by: Express/4.17.1 -> Express.js before 4.19.2 open redirect via malformed URLs passed to res.location() / res.redirect().",
+      "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components",
+      "recommended_fix": "Upgrade express from 4.17.1 to a current patched release and verify distribution backport status.",
+      "reference_url": "https://nvd.nist.gov/developers/vulnerabilities",
+      "owasp_url": "https://top10.owasp.org/2021/"
+    },
+    {
+      "check_name": "Cookie Flags",
+      "issue": "Cookie 'language' missing HttpOnly flag",
+      "severity": "Medium",
+      "confidence": "High",
+      "evidence": "Set-Cookie: language=en; Path=/; Secure; SameSite=Lax",
+      "owasp_mapping": "A07:2021 - Identification and Authentication Failures",
+      "recommended_fix": "Append '; HttpOnly' to Set-Cookie for 'language' to prevent client-side document.cookie access during XSS.",
+      "reference_url": "https://top10.owasp.org/2021/",
+      "owasp_url": "https://top10.owasp.org/2021/"
+    },
+    {
+      "check_name": "Security Headers",
+      "issue": "Content-Security-Policy permits unsafe-inline or unsafe-eval",
+      "severity": "Medium",
+      "confidence": "High",
+      "evidence": "Content-Security-Policy: default-src 'self' 'unsafe-inline'; frame-ancestors 'self'",
+      "owasp_mapping": "A03:2021 - Injection",
+      "recommended_fix": "Replace 'unsafe-inline' and 'unsafe-eval' with cryptographic nonces or SHA-256/SHA-384 script hashes.",
+      "reference_url": "https://top10.owasp.org/2021/A03_2021-Injection/",
+      "owasp_url": "https://top10.owasp.org/2021/A03_2021-Injection/"
+    },
+    {
+      "check_name": "Security Headers",
+      "issue": "[Lab Mode] Wildcard Access-Control-Allow-Origin (*) detected on lab target",
+      "severity": "Medium",
+      "confidence": "High",
+      "evidence": "Access-Control-Allow-Origin: *; Access-Control-Allow-Credentials: false",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Restrict Access-Control-Allow-Origin to trusted origins if sensitive API responses are returned.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "HTML Content Review",
+      "issue": "Sensitive developer comment(s) exposed in HTML source (1)",
+      "severity": "Low",
+      "confidence": "High",
+      "evidence": "<!-- debug token route /rest/admin/application-configuration -->",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Strip developer comments, internal IP references, and TODO/debug notes during build/minification before deploying to production.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Security Headers",
+      "issue": "HSTS max-age is shorter than 6 months (15,768,000 seconds)",
+      "severity": "Low",
+      "confidence": "High",
+      "evidence": "Strict-Transport-Security: max-age=86400",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Increase HSTS max-age to at least 31536000 seconds (1 year) and add includeSubDomains.",
+      "reference_url": "https://securityheaders.com/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Technology Fingerprinting",
+      "issue": "Disclosed software version: express 4.17.1",
+      "severity": "Low",
+      "confidence": "Medium",
+      "evidence": "Header x-powered-by: Express/4.17.1",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Suppress verbose version banners (e.g., server_tokens off in nginx, ServerTokens Prod in Apache, expose_php = Off in PHP) and keep express updated.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "DNS/Email Security",
+      "issue": "Common DKIM selector(s) verified: default",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Resolved TXT at default._domainkey",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Rotate DKIM 2048-bit RSA or Ed25519 keys periodically.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "robots.txt present without sensitive path disclosure",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "HTTP 200 on /robots.txt",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Keep robots.txt limited to public crawler indexing directives.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "RFC 9116 compliant /.well-known/security.txt present",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Verified Contact and Expires fields in /.well-known/security.txt",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Rotate the Expires field prior to expiration and consider OpenPGP cleartext signing.",
+      "reference_url": "https://securitytxt.org/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "sitemap.xml availability check",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "sitemap.xml present=False",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Ensure sitemap.xml lists only intended public pages and excludes staging or internal endpoints.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Subdomain Exposure",
+      "issue": "Public Certificate Transparency footprint (1 hostname(s) in crt.sh)",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Sample hostnames: localhost",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Review all CT-logged subdomains against your asset inventory and decommission dangling DNS records to prevent subdomain takeover.",
+      "reference_url": "https://www.crt.sh/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "TLS/SSL",
+      "issue": "Valid TLS certificate (45 days remaining)",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Subject=localhost, Issuer=mkcert Local Lab CA, Expires=Dec 29 23:59:59 2026 GMT",
+      "owasp_mapping": "A02:2021 - Cryptographic Failures",
+      "recommended_fix": "Maintain automated certificate lifecycle renewal and monitor CT logs.",
+      "reference_url": "https://www.ssllabs.com/ssltest/",
+      "owasp_url": "https://top10.owasp.org/2021/"
+    }
+  ]
+}

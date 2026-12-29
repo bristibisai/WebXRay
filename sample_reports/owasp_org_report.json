@@ -1,0 +1,216 @@
+{
+  "tool": "EduSecAnalyzer/1.0 (Passive Website Security Analyzer)",
+  "disclaimer": "Passive educational security assessment only. Uses standard HTTP/TLS/DNS queries. Results may contain false positives (such as backported OS patches) and do not replace an authorized penetration test.",
+  "target_url": "https://www.owasp.org",
+  "hostname": "www.owasp.org",
+  "timestamp": "2026-11-14T15:00:00+00:00",
+  "user_agent": "EduSecAnalyzer/1.0 (College Cybersecurity Lab Project; +https://owasp.org/projects/top-ten)",
+  "scoring": {
+    "final_score": 98,
+    "grade": "A",
+    "base_score": 100,
+    "total_deduction": 2,
+    "formula_explanation": "Score starts at 100. Each finding deducts points by severity (Critical: -20, High: -10, Medium: -5, Low: -2, Info: 0). Deductions in each of the 10 check categories are capped at their category maximum so a single noisy category cannot disproportionately skew the overall posture. Grades follow standard academic thresholds: A (90-100), B (80-89), C (70-79), D (60-69), F (<60).",
+    "severity_counts": {
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 1,
+      "Info": 9
+    },
+    "category_breakdown": [
+      {
+        "category": "Security Headers",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "Cookie Flags",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 10,
+        "category_score": 10,
+        "issue_count": 0
+      },
+      {
+        "category": "HTTPS & Transport",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "TLS/SSL",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "DNS/Email Security",
+        "raw_penalty": 2,
+        "capped_penalty": 2,
+        "max_cap": 10,
+        "category_score": 8,
+        "issue_count": 1
+      },
+      {
+        "category": "Technology Fingerprinting",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 6,
+        "category_score": 6,
+        "issue_count": 0
+      },
+      {
+        "category": "CVE Lookup",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 20,
+        "category_score": 20,
+        "issue_count": 0
+      },
+      {
+        "category": "Subdomain Exposure",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 6,
+        "category_score": 6,
+        "issue_count": 0
+      },
+      {
+        "category": "HTML Content Review",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 10,
+        "category_score": 10,
+        "issue_count": 0
+      },
+      {
+        "category": "Standard Files",
+        "raw_penalty": 0,
+        "capped_penalty": 0,
+        "max_cap": 6,
+        "category_score": 6,
+        "issue_count": 0
+      }
+    ]
+  },
+  "findings": [
+    {
+      "check_name": "DNS/Email Security",
+      "issue": "SPF record uses '~all' (SoftFail) rather than strict '-all'",
+      "severity": "Low",
+      "confidence": "High",
+      "evidence": "SPF TXT: v=spf1 include:_spf.google.com ~all",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Once all legitimate mail senders are verified, tighten SPF from '~all' to '-all' alongside DMARC reject.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "CVE Lookup",
+      "issue": "No known NVD CVEs matched passively disclosed component versions",
+      "severity": "Info",
+      "confidence": "Medium",
+      "evidence": "Checked 0 versioned component(s) against NVD API 2.0 catalog.",
+      "owasp_mapping": "A06:2021 - Vulnerable and Outdated Components",
+      "recommended_fix": "Maintain an internal Software Bill of Materials (SBOM) and run authenticated dependency audits (pip-audit, npm audit) in CI/CD.",
+      "reference_url": "https://nvd.nist.gov/developers/vulnerabilities",
+      "owasp_url": "https://top10.owasp.org/2021/"
+    },
+    {
+      "check_name": "DNS/Email Security",
+      "issue": "Common DKIM selector(s) verified: google",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Resolved TXT at google._domainkey",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Rotate DKIM 2048-bit RSA or Ed25519 keys periodically.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Security Headers",
+      "issue": "Strong Content-Security-Policy (CSP) detected",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Content-Security-Policy: default-src 'self' https:; frame-ancestors 'self'; object-src 'none'",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Continue monitoring CSP violation reports via report-to / report-uri.",
+      "reference_url": "https://securityheaders.com/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "robots.txt present without sensitive path disclosure",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "HTTP 200 on /robots.txt",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Keep robots.txt limited to public crawler indexing directives.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "RFC 9116 compliant /.well-known/security.txt present",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Verified Contact and Expires fields in /.well-known/security.txt",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Rotate the Expires field prior to expiration and consider OpenPGP cleartext signing.",
+      "reference_url": "https://securitytxt.org/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Standard Files",
+      "issue": "sitemap.xml availability check",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "sitemap.xml present=True",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Ensure sitemap.xml lists only intended public pages and excludes staging or internal endpoints.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "Subdomain Exposure",
+      "issue": "Public Certificate Transparency footprint (3 hostname(s) in crt.sh)",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Sample hostnames: www.owasp.org, top10.owasp.org, cheatsheetseries.owasp.org",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Review all CT-logged subdomains against your asset inventory and decommission dangling DNS records to prevent subdomain takeover.",
+      "reference_url": "https://www.crt.sh/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    },
+    {
+      "check_name": "TLS/SSL",
+      "issue": "Valid TLS certificate (78 days remaining)",
+      "severity": "Info",
+      "confidence": "High",
+      "evidence": "Subject=owasp.org, Issuer=Google Trust Services WE1, Expires=Jan 31 23:59:59 2027 GMT",
+      "owasp_mapping": "A02:2021 - Cryptographic Failures",
+      "recommended_fix": "Maintain automated certificate lifecycle renewal and monitor CT logs.",
+      "reference_url": "https://www.ssllabs.com/ssltest/",
+      "owasp_url": "https://top10.owasp.org/2021/"
+    },
+    {
+      "check_name": "Technology Fingerprinting",
+      "issue": "Technology banner identified: cloudflare",
+      "severity": "Info",
+      "confidence": "Low",
+      "evidence": "Header server: cloudflare",
+      "owasp_mapping": "A05:2021 - Security Misconfiguration",
+      "recommended_fix": "Minimize unnecessary technology disclosure headers where practical.",
+      "reference_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/",
+      "owasp_url": "https://top10.owasp.org/2021/A05_2021-Security_Misconfiguration/"
+    }
+  ]
+}
