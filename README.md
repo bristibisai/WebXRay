@@ -47,9 +47,6 @@ python -m analyzer.main --url https://example.com --output-html report.html
 python -m unittest discover -s tests -v
 ```
 
-## Sample data
-The three sample buttons, `--preset` and the files in `sample_reports/` use **hand-written example data**, not live scans.
-
 ## Limitations
 - CVE matching uses a small built-in list of product versions, not a live NVD search
 - TLS is checked on port 443 only
@@ -60,9 +57,5 @@ The three sample buttons, `--preset` and the files in `sample_reports/` use **ha
 ## Responsible use
 Scan only websites you own or have permission to test.
 
-## Team
-Bristi Bisai (built as part of a three-member team)
-Computer and Cyber Security Fundamentals Lab, Jaypee Institute of Information Technology, Noida
-
-## License
-[MIT](LICENSE)
+## Author
+Bristi Bisai - BTech CSE, JIIT Noida
